@@ -152,8 +152,8 @@ class SplitPromptNode:
         def replace_func(match):
             inner = match.group(1)
             # バリデーション
-            if "(" in inner or inner.count(":") > 1:
-                raise ValueError(f"Invalid tag syntax: {match.group(0)}")
+            if "(" in inner:
+                raise ValueError(f"Invalid tag syntax (nested parentheses): {match.group(0)}")
 
             normalized_tag = f"({inner.replace(':-', ':')})"
             negatives.append(normalized_tag)
