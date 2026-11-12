@@ -1,6 +1,7 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
-import { $el } from "/scripts/ui.js";
+
+const { $el } = window.comfyAPI.ui;
 
 function walkGraph(graph, callback) {
     for (const node of graph._nodes ?? graph.nodes ?? []) {
@@ -268,8 +269,8 @@ app.registerExtension({
                     .pp-branch-summary::-webkit-details-marker { color: #666; }
                     .pp-mark { background-color: #660; color: #fff; font-weight: bold; padding: 0 1px; border-radius: 1px; }
                     .pp-search-container { position: relative; width: 100%; display: flex; align-items: center; }
-                    .pp-clear-btn { 
-                        position: absolute; right: 5px; cursor: pointer; color: #888; 
+                    .pp-clear-btn {
+                        position: absolute; right: 5px; cursor: pointer; color: #888;
                         font-weight: bold; font-size: 14px; user-select: none;
                         padding: 2px 5px;
                     }
@@ -297,7 +298,7 @@ app.registerExtension({
                 placeholder: "Search tags...",
                 style: { backgroundColor: "#111", color: "white", border: "1px solid #444", padding: "6px 25px 6px 8px", width: "100%", borderRadius: "3px" }
             });
-            const clearBtn = $el("span", { 
+            const clearBtn = $el("span", {
                 className: "pp-clear-btn", textContent: "×",
                 onclick: () => { searchInput.value = ""; triggerSearch(""); }
             });
@@ -366,7 +367,7 @@ app.registerExtension({
                             style: { padding: `3px 5px 3px ${indent + 15}px`, color: (t && (isSelfHit || isValHit)) ? "#ff0" : "#ccc" },
                             onclick: () => { promptArea.value = value; }
                         });
-                        
+
                         if (regex && (isSelfHit || isValHit)) {
                             el.innerHTML = key.replace(regex, '<mark class="pp-mark">$1</mark>');
                         } else {
@@ -390,7 +391,7 @@ app.registerExtension({
                         } else {
                             summary.textContent = key;
                         }
-                        
+
                         details.appendChild(summary);
                         let hasChild = false;
                         for (const [k, v] of Object.entries(value)) {
@@ -424,4 +425,3 @@ app.registerExtension({
         };
     }
 });
-
