@@ -209,6 +209,7 @@ class ImageIndicesSelectorNode:
         return {
             "required": {
                 "images": ("IMAGE",),
+                "preview_enabled": ("BOOLEAN", {"default": True}),
             },
             "hidden": {"unique_id": "UNIQUE_ID"}
         }
@@ -223,7 +224,11 @@ class ImageIndicesSelectorNode:
     def IS_CHANGED(s, **kwargs):
         return float("NaN")
 
-    def run(self, images, unique_id):
+    def run(self, images, preview_enabled:bool, unique_id):
+        if not unpack_list(preview_enabled):
+            total = len(unpack_images(images))
+            return (",".join(str(i) for i in range(total)),)
+
         processed_images = unpack_images(images)
         total = len(processed_images)
         image_data_list = []
