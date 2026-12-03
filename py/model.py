@@ -21,6 +21,7 @@ DEFAULT_PRESET = {
     "scheduler": comfy.samplers.SCHEDULER_NAMES[0],
     "positive": "",
     "negative": "",
+    "note": "",
 }
 MODELS_CONFIG_FILE_PATH = BASE_DIR / "models_config.yaml"
 
@@ -57,6 +58,7 @@ class CheckpointPresetLoaderNode:
                 "positive": ("STRING", {"default": "", "multiline": True}),
                 "negative": ("STRING", {"default": "", "multiline": True}),
                 "preset_name": ("STRING", {"default": "", "multiline": False}),
+                "note": ("STRING", {"default": "", "multiline": False}),
             }
         }
     RETURN_TYPES = (any_type, any_type, any_type, any_type, "INT", "INT", "FLOAT", any_type, any_type, "STRING", "STRING")
@@ -64,7 +66,7 @@ class CheckpointPresetLoaderNode:
     FUNCTION = "run"
     CATEGORY = CATEGORY_MODEL
 
-    def run(self, model_name, vae_name, clip_name, clip_type, clip_skip, steps, cfg, sampler_name, scheduler, positive="", negative="", preset_name=None):
+    def run(self, model_name, vae_name, clip_name, clip_type, clip_skip, steps, cfg, sampler_name, scheduler, positive="", negative="", preset_name=None, note=""):
         return (model_name, vae_name, clip_name, clip_type, clip_skip, steps, cfg, sampler_name, scheduler, positive, negative)
 
 
