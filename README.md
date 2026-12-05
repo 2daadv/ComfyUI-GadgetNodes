@@ -88,6 +88,7 @@ __keywords__:
   steps: 20
   positive: "{quality}, anime style"
   negative: "{neg}"
+  note: "アニメ向け"
 
 ".*":
   vae_name: "sdxl_vae.safetensors"
@@ -96,6 +97,7 @@ __keywords__:
   cfg: 7.0
   sampler_name: "euler"
   scheduler: "normal"
+  note: "-"
 ```
 
 → `steps` は先にマッチした `20` が使われ、`vae_name` や `cfg` など未設定だった項目は後方の `".*"` から補完されます。`preset_name` 出力には、実際に値を提供したパターン名がカンマ区切りで表示されます。

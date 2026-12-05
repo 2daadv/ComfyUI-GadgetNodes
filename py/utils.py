@@ -257,6 +257,7 @@ def has_all_words(prompt: str, words: tuple[str, ...], escape:bool=True) -> bool
 def defaultStr(value:str, defaultValue=""):
     return value.strip() if value else defaultValue
 
+KNOWN_TAG_PATTERN = r"<if\b[^>]+>|<[\w-]+:[^>]+>"
 def normalize_prompt(raw_prompt:str):
     raw_prompt = defaultStr(raw_prompt)
     if raw_prompt:
@@ -264,6 +265,14 @@ def normalize_prompt(raw_prompt:str):
         prompt = re.sub(r"/\*.*?\*/", "", raw_prompt, flags=re.DOTALL)
         prompt = re.sub(r"<!--.*?-->", "", prompt, flags=re.DOTALL)
         prompt = re.sub(r"(?:#|//).*$", "", prompt, flags=re.MULTILINE)
+
+        # KNOWN_TAG_PATTERNで囲まれた部分をプレースホルダーに退避
+        placeholders = []
+        def _protect_known_tag(match):
+            token = f"__KNOWN_TAG_{len(placeholders)}__"
+            placeholders.append(match.group(0))
+            return token
+        prompt = re.sub(KNOWN_TAG_PATTERN, _protect_known_tag, prompt)
 
         #各行の先頭・末尾の空白除去
         prompt = re.sub(r"(?:^[ \t]+|[ \t]+$)", "", prompt, flags=re.MULTILINE)
@@ -277,5 +286,10 @@ def normalize_prompt(raw_prompt:str):
         prompt = re.sub(r"(?<!\d)\.(?=\S)", ". ", prompt)
         #先頭・末尾の余分なカンマを除去
         prompt = re.sub(r"^(?:,\s*)+|(?:\s*,)+$", "", prompt)
+
+        #プレースホルダーを元に戻す
+        for idx, original in enumerate(placeholders):
+            prompt = prompt.replace(f"__KNOWN_TAG_{idx}__", original)
+
         return prompt.strip()
     return raw_prompt
