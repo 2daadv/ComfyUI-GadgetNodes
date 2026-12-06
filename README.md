@@ -173,6 +173,7 @@ yellow
 | **Expand Wildcards** | dynamicprompts 形式のワイルドカードを組み合わせ展開し、プロンプトのリストを生成します。`max_variations` で上限、`auto_refresh` でファイル変更の再読み込みを制御します。 |
 | **Prompt To FileName** | プロンプトから保存用ファイル名を生成します。`%time`（`time_format` で書式指定）と `%prompt` プレースホルダに対応。 |
 | **Prompt Palette** ⚠️ | `prompt/*.yaml` をツリー UI で閲覧・選択するパレット。設定ファイルは上記「`prompt/*.yaml`」を参照。 |
+| **Graphical Prompt** ⚠️ | プロンプト作成向けの、String (Multiline)の替わりに使えるコメント・タグの色分け表示付きテキスト入力部品。 |
 
 #### Split Prompt の記法例
 

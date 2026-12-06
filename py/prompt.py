@@ -478,3 +478,28 @@ class PromptEvaluator:
 
         # [not] フラグ指定時は結果を反転
         return not final_result if is_not else final_result
+
+#=============================================================================
+# 標準の複数行入力欄を拡張し、コメントアウトやタグの中身を色分けする。
+# 色分け対象は次の通り(優先度の高い順):
+# 1. <!--から-->まで、あるいは/*から*/までの範囲(複数行可): コメントアウト色で表示
+#   閉じタグがない場合は、テキストの最後までコメントアウト色で表示
+# 2. #、あるいは//から行末までの範囲(単一の行): コメントアウト色で表示
+# 3. KNOWN_TAG_PATTERN、あるいは</(?:if|[\w-]+(?::[\w-]+)?)>にマッチする範囲(複数行可): コマンド色で表示
+# 4. ${から}までの範囲(複数行可): 変数色で表示
+# 5. それ以外の行: 通常の文字色で表示
+class GraphicalPromptNode:
+    @classmethod
+    def INPUT_TYPES(s):
+        return {
+            "optional": {
+                "prompt": ("STRING", {"multiline": True, "default": ""}),
+            }
+        }
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("prompt",)
+    FUNCTION = "run"
+    CATEGORY = CATEGORY_PROMPT
+
+    def run(self, prompt=""):
+        return (defaultStr(prompt),)

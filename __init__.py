@@ -13,6 +13,7 @@ NODE_CLASS_MAPPINGS = {
     "Expand Wildcards": ExpandWildcardsNode,
     "Prompt To FileName": PromptToFileNameNode,
     "Eval Prompts": EvalPromptsNode,
+    "Graphical Prompt": GraphicalPromptNode,
     "Any Pass": AnyPassNode,
     "Any Print": AnyPrintNode,
     "++1": IncrementNode,
