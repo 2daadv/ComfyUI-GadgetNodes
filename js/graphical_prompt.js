@@ -301,6 +301,76 @@ function buildHighlightedHtml(rawText, caretPos) {
     return result;
 }
 
+function getSelectedLineBlockBounds(value, selStart, selEnd) {
+    const blockStart = value.lastIndexOf("\n", Math.max(0, selStart - 1)) + 1;
+    const effectiveEnd =
+        selEnd > selStart && value[selEnd - 1] === "\n" ? selEnd - 1 : selEnd;
+    const nextNewline = value.indexOf("\n", effectiveEnd);
+    const blockEnd = nextNewline === -1 ? value.length : nextNewline;
+    return { blockStart, blockEnd };
+}
+
+function toggleLineHashComment(textarea) {
+    if (!textarea) return;
+
+    const value = textarea.value ?? "";
+    const selStart = textarea.selectionStart ?? 0;
+    const selEnd = textarea.selectionEnd ?? selStart;
+
+    const { blockStart, blockEnd } = getSelectedLineBlockBounds(value, selStart, selEnd);
+    const blockText = value.slice(blockStart, blockEnd);
+    const lines = blockText.split("\n");
+
+    const allStartWithHash = lines.every((line) => line.startsWith("#"));
+    const updatedLines = lines.map((line) =>
+        allStartWithHash ? line.slice(1) : `#${line}`,
+    );
+    const newBlockText = updatedLines.join("\n");
+
+    textarea.focus();
+    textarea.setRangeText(newBlockText, blockStart, blockEnd, "preserve");
+
+    if (selStart === selEnd) {
+        const delta = allStartWithHash ? -1 : 1;
+        const nextPos = Math.max(blockStart, selStart + delta);
+        textarea.setSelectionRange(nextPos, nextPos);
+    } else {
+        textarea.setSelectionRange(blockStart, blockStart + newBlockText.length);
+    }
+
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function indentSelectedLinesWithSpace(textarea, unindent = false) {
+    if (!textarea) return false;
+
+    const value = textarea.value ?? "";
+    const selStart = textarea.selectionStart ?? 0;
+    const selEnd = textarea.selectionEnd ?? selStart;
+
+    if (selStart === selEnd) {
+        return false;
+    }
+
+    const { blockStart, blockEnd } = getSelectedLineBlockBounds(value, selStart, selEnd);
+    const blockText = value.slice(blockStart, blockEnd);
+    const lines = blockText.split("\n");
+
+    const updatedLines = lines.map((line) => {
+        if (unindent) {
+            return line.startsWith(" ") ? line.slice(1) : line;
+        }
+        return ` ${line}`;
+    });
+    const newBlockText = updatedLines.join("\n");
+
+    textarea.focus();
+    textarea.setRangeText(newBlockText, blockStart, blockEnd, "preserve");
+    textarea.setSelectionRange(blockStart, blockStart + newBlockText.length);
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+}
+
 function isOpaqueColor(value) {
     return Boolean(value && value !== "rgba(0, 0, 0, 0)" && value !== "transparent");
 }
@@ -442,6 +512,38 @@ function mountHighlighterWhenReady(textarea, registerCleanup) {
         scheduleUpdate();
     };
 
+    const onKeyDown = (e) => {
+        if (e.isComposing) return;
+
+        if (
+            e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            (e.key === "/" || e.code === "Slash")
+        ) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleLineHashComment(textarea);
+            update();
+            return;
+        }
+
+        if (
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            (e.key === "Tab" || e.code === "Tab") &&
+            textarea.selectionStart !== textarea.selectionEnd
+        ) {
+            const handled = indentSelectedLinesWithSpace(textarea, e.shiftKey);
+            if (handled) {
+                e.preventDefault();
+                e.stopPropagation();
+                update();
+            }
+        }
+    };
+
     const onScroll = () => syncScroll(textarea, layer);
     const onSelectionChange = () => {
         if (document.activeElement === textarea) {
@@ -449,6 +551,7 @@ function mountHighlighterWhenReady(textarea, registerCleanup) {
         }
     };
 
+    textarea.addEventListener("keydown", onKeyDown);
     textarea.addEventListener("input", update);
     textarea.addEventListener("change", update);
     textarea.addEventListener("click", scheduleCaretUpdate);
@@ -483,6 +586,7 @@ function mountHighlighterWhenReady(textarea, registerCleanup) {
             cancelAnimationFrame(rafId);
             rafId = null;
         }
+        textarea.removeEventListener("keydown", onKeyDown);
         textarea.removeEventListener("input", update);
         textarea.removeEventListener("change", update);
         textarea.removeEventListener("click", scheduleCaretUpdate);
