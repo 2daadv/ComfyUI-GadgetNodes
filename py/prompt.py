@@ -339,6 +339,10 @@ async def open_editor(request):
 
 #=============================================================================
 
+class CircularDefError(ValueError):
+    """def タグの変数定義で循環参照が検出された場合の例外"""
+
+
 class EvalPromptsNode:
     @classmethod
     def INPUT_TYPES(s):
@@ -358,19 +362,31 @@ class EvalPromptsNode:
     CATEGORY = CATEGORY_PROMPT
 
     def run(self, positive, negative, model_name=""):
-        # ifタグとその中身を丸ごと除去する正規表現（閉じタグなし含む）
-        if_removal_pattern = re.compile(r'<if\b[^>]*>.*?(?:</if>|$)', re.DOTALL | re.IGNORECASE)
+        model_name = model_name.replace("\\", "/") if model_name else ""
+
+        # def -> last -> each -> if の順で評価してからスナップショットを作成
+        pos_prepared = PromptEvaluator.evaluate_each_tags(
+            PromptEvaluator.evaluate_last_tags(
+                PromptEvaluator.evaluate_def_tags(positive)
+            )
+        )
+        neg_prepared = PromptEvaluator.evaluate_each_tags(
+            PromptEvaluator.evaluate_last_tags(
+                PromptEvaluator.evaluate_def_tags(negative)
+            )
+        )
+
         # --- 【PASS 1: Positive 処理】 ---
         # スナップショット作成: Positive/Negative 両方から if タグと中身を全て除去
-        snapshot_pos_base = normalize_prompt(if_removal_pattern.sub('', positive))
-        snapshot_neg_base = normalize_prompt(if_removal_pattern.sub('', negative))
-        model_name = model_name.replace("\\", "/") if model_name else ""
+        if_removal_pattern = re.compile(r'<if\b[^>]*>.*?(?:</if>|$)', re.DOTALL | re.IGNORECASE)
+        snapshot_pos_base = normalize_prompt(if_removal_pattern.sub('', pos_prepared))
+        snapshot_neg_base = normalize_prompt(if_removal_pattern.sub('', neg_prepared))
 
         evaluator_pos = PromptEvaluator(
             default_target=snapshot_pos_base,
             pos_snapshot=snapshot_pos_base,
             neg_snapshot=snapshot_neg_base,
-            model_name = model_name
+            model_name=model_name,
         )
         final_positive = normalize_prompt(evaluator_pos.process_text(positive))
 
@@ -380,7 +396,7 @@ class EvalPromptsNode:
             default_target=snapshot_neg_base,
             pos_snapshot=final_positive,
             neg_snapshot=snapshot_neg_base,
-            model_name = model_name
+            model_name=model_name,
         )
         final_negative = normalize_prompt(evaluator_neg.process_text(negative))
 
@@ -388,6 +404,11 @@ class EvalPromptsNode:
 
 
 class PromptEvaluator:
+    LAST_PATTERN = re.compile(r'<last\b[^>]*>(.*?)(?:</last>|$)', re.DOTALL | re.IGNORECASE)
+    DEF_PATTERN = re.compile(r'<def\s+(\w+)[^>]*>(.*?)(?:</def>|$)', re.DOTALL | re.IGNORECASE)
+    EACH_PATTERN = re.compile(r'<each\b([^>]*)>(.*?)(?:</each>|$)', re.DOTALL | re.IGNORECASE)
+    LAST_WORD_PATTERN = re.compile(r'[\w-]+', re.UNICODE)
+
     def __init__(self, default_target:str, pos_snapshot:str, neg_snapshot:str, model_name:str):
         self.default_target = default_target
         self.pos_snapshot = pos_snapshot
@@ -399,7 +420,157 @@ class PromptEvaluator:
         # 属性抽出用 (例: all="..." または not model pos neg)
         self.attr_pattern = re.compile(r'(\b\w+\b)(?:=(?:"([^"]*)"|\'([^\']*)\'|(\S+)))?')
 
+    @classmethod
+    def _extract_last_word(cls, content: str) -> str:
+        if not content:
+            return ""
+
+        # 末尾のカンマや空白を削ったあと、最後のカンマ区切り要素から最後の単語を抽出
+        trimmed = re.sub(r'[\s,]+$', '', content)
+        if not trimmed:
+            return ""
+
+        last_segment = re.split(r'[,]', trimmed)[-1].strip()
+        if not last_segment:
+            return ""
+
+        words = cls.LAST_WORD_PATTERN.findall(last_segment)
+        if words:
+            return words[-1]
+
+        tokens = last_segment.split()
+        return tokens[-1] if tokens else ""
+
+    @classmethod
+    def evaluate_last_tags(cls, text: str) -> str:
+        if not text:
+            return ""
+
+        def replace_last(match):
+            content = match.group(1)
+            return cls._extract_last_word(content)
+
+        return cls.LAST_PATTERN.sub(replace_last, text)
+
+    @classmethod
+    def _resolve_def_values(cls, definitions: dict[str, str]) -> dict[str, str]:
+        var_names = sorted(definitions.keys(), key=len, reverse=True)
+        ref_patterns = {
+            name: re.compile(rf":{re.escape(name)}(?![\w])")
+            for name in var_names
+        }
+
+        deps: dict[str, list[str]] = {}
+        for name, raw_val in definitions.items():
+            found = []
+            for target in var_names:
+                if ref_patterns[target].search(raw_val):
+                    found.append(target)
+            deps[name] = found
+
+        resolved: dict[str, str] = {}
+        visiting: set[str] = set()
+        visited: set[str] = set()
+
+        def resolve_one(name: str, chain: list[str]) -> str:
+            if name in resolved:
+                return resolved[name]
+
+            if name in visiting:
+                cycle_start = chain.index(name)
+                cycle_path = " -> ".join(chain[cycle_start:] + [name])
+                raise CircularDefError(
+                    f"Circular reference detected in <def> variables: {cycle_path}"
+                )
+
+            visiting.add(name)
+            current_val = definitions[name]
+
+            for dep_name in deps.get(name, []):
+                dep_resolved = resolve_one(dep_name, chain + [dep_name])
+                current_val = ref_patterns[dep_name].sub(
+                    lambda _m, v=dep_resolved: v,
+                    current_val,
+                )
+
+            visiting.remove(name)
+            visited.add(name)
+            resolved[name] = current_val
+            return current_val
+
+        for name in definitions:
+            if name not in visited:
+                resolve_one(name, [name])
+
+        return resolved
+
+    @classmethod
+    def evaluate_def_tags(cls, text: str) -> str:
+        if not text:
+            return ""
+
+        definitions: dict[str, str] = {}
+
+        def collect_def(match):
+            var_name = match.group(1)
+            var_value = match.group(2) if match.group(2) is not None else ""
+            definitions[var_name] = var_value
+            return ""
+
+        # 全文から定義を収集しつつ、<def ...>...</def> ブロック自体を除去
+        stripped_text = cls.DEF_PATTERN.sub(collect_def, text)
+
+        if not definitions:
+            return stripped_text
+
+        resolved_defs = cls._resolve_def_values(definitions)
+        sorted_names = sorted(resolved_defs.keys(), key=len, reverse=True)
+
+        for name in sorted_names:
+            ref_pattern = re.compile(rf":{re.escape(name)}(?![\w])")
+            stripped_text = ref_pattern.sub(lambda _m, val=resolved_defs[name]: val, stripped_text)
+
+        return stripped_text
+
+    @classmethod
+    def evaluate_each_tags(cls, text: str) -> str:
+        if not text:
+            return ""
+
+        attr_pattern = re.compile(r'(\b\w+\b)(?:=(?:"([^"]*)"|\'([^\']*)\'|(\S+)))?')
+
+        def replace_each(match):
+            attr_str = match.group(1) or ""
+            template = match.group(2) or ""
+
+            attributes = {}
+            for key, val1, val2, val3 in attr_pattern.findall(attr_str):
+                key_lower = key.lower()
+                val = val1 if val1 is not None else (val2 if val2 is not None else val3)
+                attributes[key_lower] = val.strip() if val is not None else ""
+
+            raw_value = attributes.get("value", "")
+            if not raw_value:
+                return ""
+
+            items = [
+                item.strip()
+                for item in raw_value.split(",")
+                if item.strip() != ""
+            ]
+            if not items:
+                return ""
+
+            return "".join(template.replace(":VALUE", item) for item in items)
+
+        return cls.EACH_PATTERN.sub(replace_each, text)
+
     def process_text(self, text):
+        # 評価順: def -> last -> each -> if
+        text_after_def = self.evaluate_def_tags(text)
+        text_after_last = self.evaluate_last_tags(text_after_def)
+        text_after_each = self.evaluate_each_tags(text_after_last)
+
         def replace_tag(match):
             attr_str = match.group(1)
             content = match.group(2)
@@ -413,7 +584,7 @@ class PromptEvaluator:
             else:
                 return ""
 
-        return self.if_pattern.sub(replace_tag, text)
+        return self.if_pattern.sub(replace_tag, text_after_each)
 
     def _parse_attributes(self, attr_str):
         attributes = {}
@@ -485,7 +656,7 @@ class PromptEvaluator:
 # 1. <!--から-->まで、あるいは/*から*/までの範囲(複数行可): コメントアウト色で表示
 #   閉じタグがない場合は、テキストの最後までコメントアウト色で表示
 # 2. #、あるいは//から行末までの範囲(単一の行): コメントアウト色で表示
-# 3. KNOWN_TAG_PATTERN、あるいは</(?:if|[\w-]+(?::[\w-]+)?)>にマッチする範囲(複数行可): コマンド色で表示
+# 3. KNOWN_TAG_PATTERN、あるいはKNOWN_TAG_PATTERNの閉じタグにマッチする範囲(複数行可): コマンド色で表示
 # 4. ${から}までの範囲(複数行可): 変数色で表示
 # 5. それ以外の行: 通常の文字色で表示
 class GraphicalPromptNode:

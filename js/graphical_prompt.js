@@ -3,13 +3,21 @@ import { app } from "/scripts/app.js";
 const NODE_NAME = "Graphical Prompt";
 const WIDGET_NAME = "prompt";
 
-// 優先度順:
+// 色の優先度順（コメントが最優先、内側の変数ほどタグより優先して色分け）:
 // 1. <!--...--> / /*...*/ (複数行可、未閉じは末尾まで)
 // 2. #... / //... (行末まで)
-// 3. KNOWN_TAG_PATTERN / </(?:if|[\w-]+(?::[\w-]+)?)> (複数行可)
-// 4. ${...} (変数定義・変数参照、複数行可)
-const HIGHLIGHT_REGEX =
-    /<!--[\s\S]*?(?:-->|$)|\/\*[\s\S]*?(?:\*\/|$)|#[^\r\n]*|\/\/[^\r\n]*|<(?:if\b|[\w-]+:)[^>]*>|<\/(?:if|[\w-]+(?::[\w-]+)?)>|\$\{[\s\S]*?\}/g;
+// 3. :VALUE / :変数名 (直前が単語文字でなく、数字以外で始まる1単語)
+// 4. ${...} (変数定義・変数参照、内部の :変数名 を優先強調)
+// 5. <(?:if\b|last\b|each\b|def\b|[\w-]+:)[^>]*> / </(?:if|last|each|def|[\w-]+(?::[\w-]+)?)> (内部の変数を優先強調)
+// ※ TOP_LEVEL_REGEX 自体のマッチ順はタグ境界や変数の入れ子描画を正しく扱うため維持する
+const TOP_LEVEL_REGEX =
+    /<!--[\s\S]*?(?:-->|$)|\/\*[\s\S]*?(?:\*\/|$)|#[^\r\n]*|\/\/[^\r\n]*|<(?:if\b|last\b|each\b|def\b|[\w-]+:)[^>]*>|<\/(?:if|last|each|def|[\w-]+(?::[\w-]+)?)>|\$\{[\s\S]*?\}|(?<!\w):[^\d\W]\w*/gu;
+
+// タグ属性値内の変数スキャン (${...} および :変数名)
+const TAG_INNER_VAR_REGEX = /\$\{[\s\S]*?\}|(?<!\w):[^\d\W]\w*/gu;
+
+// ${...} 内の :変数名 スキャン
+const DEF_VAR_REF_REGEX = /(?<!\w):[^\d\W]\w*/gu;
 
 const OPEN_TO_CLOSE = {
     "<": ">",
@@ -90,8 +98,16 @@ function ensureHighlightStyles() {
         .gadget-hl-var {
             color: var(--gadget-hl-var, rgb(229, 192, 123)) !important;
         }
+        .gadget-hl-def-var {
+            color: var(--gadget-hl-def-var, rgb(130, 210, 185)) !important;
+        }
         .gadget-hl-bracket-range {
             background-color: var(--gadget-hl-bracket-range, rgba(255, 255, 255, 0.08));
+            border-radius: 2px;
+        }
+        .gadget-hl-bracket-box {
+            outline: 1px solid var(--gadget-hl-bracket-border, rgba(255, 255, 255, 0.55));
+            outline-offset: -1px;
             border-radius: 2px;
         }
     `;
@@ -131,17 +147,21 @@ function resolveTokenColors(originalColor, originalBg) {
     if (isDark) {
         return {
             comment: "rgb(134, 158, 142)", // 落ち着いたくすみグリーン（控えめ）
-            tag: "rgb(110, 185, 255)",     // 暗背景で視認しやすい明るめの青〜水色
-            variable: "rgb(229, 192, 123)", // 暗背景で映える暖色系ゴールド/アンバー
+            tag: "rgb(110, 185, 255)", // 暗背景で視認しやすい明るめの青〜水色
+            variable: "rgb(229, 192, 123)", // ${...} 用: 暖色系ゴールド/アンバー
+            defVariable: "rgb(130, 210, 185)", // :変数名 / <def 変数名> 用: ミント/ティール
             bracketRange: "rgba(255, 255, 255, 0.08)",
+            bracketBorder: "rgba(255, 255, 255, 0.55)",
         };
     }
 
     return {
         comment: "rgb(100, 116, 139)", // 明背景で落ち着いたスレートグレー
-        tag: "rgb(29, 78, 216)",       // 明背景でコントラストが高い濃い青
-        variable: "rgb(161, 98, 7)",     // 明背景で読みやすい濃いアンバー
+        tag: "rgb(29, 78, 216)", // 明背景でコントラストが高い濃い青
+        variable: "rgb(161, 98, 7)", // ${...} 用: 濃いアンバー
+        defVariable: "rgb(13, 148, 136)", // :変数名 / <def 変数名> 用: ティールグリーン
         bracketRange: "rgba(15, 23, 42, 0.07)",
+        bracketBorder: "rgba(15, 23, 42, 0.45)",
     };
 }
 
@@ -152,21 +172,6 @@ function escapeHtml(text) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
-}
-
-function classifyMatch(matchedText) {
-    if (
-        matchedText.startsWith("<!--") ||
-        matchedText.startsWith("/*") ||
-        matchedText.startsWith("#") ||
-        matchedText.startsWith("//")
-    ) {
-        return "gadget-hl-comment";
-    }
-    if (matchedText.startsWith("${")) {
-        return "gadget-hl-var";
-    }
-    return "gadget-hl-tag";
 }
 
 function findMatchingBracketPair(text, caretPos) {
@@ -218,12 +223,14 @@ function renderSliceWithRange(sliceText, sliceStart, tokenClass, bracketRange) {
 
     const sliceEnd = sliceStart + sliceText.length;
 
-    const wrapSegment = (html, inRange) => {
+    const wrapChar = (chText, inRange, isBoxed) => {
         const classes = [];
         if (tokenClass) classes.push(tokenClass);
         if (inRange) classes.push("gadget-hl-bracket-range");
-        if (classes.length === 0) return html;
-        return `<span class="${classes.join(" ")}">${html}</span>`;
+        if (isBoxed) classes.push("gadget-hl-bracket-box");
+        const escaped = escapeHtml(chText);
+        if (classes.length === 0) return escaped;
+        return `<span class="${classes.join(" ")}">${escaped}</span>`;
     };
 
     if (
@@ -231,35 +238,146 @@ function renderSliceWithRange(sliceText, sliceStart, tokenClass, bracketRange) {
         bracketRange.startIdx === null ||
         bracketRange.endIdx === null
     ) {
-        return wrapSegment(escapeHtml(sliceText), false);
+        return wrapChar(sliceText, false, false);
     }
 
-    // 範囲 [rangeStart, rangeEnd] (inclusive) を半開区間 [segStart, segEnd) に変換
     const rangeStart = Math.max(sliceStart, bracketRange.startIdx);
     const rangeEnd = Math.min(sliceEnd, bracketRange.endIdx + 1);
 
     if (rangeStart >= rangeEnd) {
-        return wrapSegment(escapeHtml(sliceText), false);
+        return wrapChar(sliceText, false, false);
     }
 
     let out = "";
-    if (rangeStart > sliceStart) {
-        out += wrapSegment(escapeHtml(sliceText.slice(0, rangeStart - sliceStart)), false);
-    }
-    out += wrapSegment(
-        escapeHtml(sliceText.slice(rangeStart - sliceStart, rangeEnd - sliceStart)),
-        true,
-    );
-    if (rangeEnd < sliceEnd) {
-        out += wrapSegment(escapeHtml(sliceText.slice(rangeEnd - sliceStart)), false);
+    for (let idx = sliceStart; idx < sliceEnd; idx++) {
+        const ch = sliceText[idx - sliceStart];
+        const inRange = idx >= rangeStart && idx < rangeEnd;
+        const isBoxed = idx === bracketRange.startIdx || idx === bracketRange.endIdx;
+        out += wrapChar(ch, inRange, isBoxed);
     }
 
     return out;
 }
 
+// ${...} トークンの描画（外側は gadget-hl-var、内側の :変数名 は gadget-hl-def-var）
+function renderDollarVarToken(matchedStr, startIdx, bracketRange) {
+    DEF_VAR_REF_REGEX.lastIndex = 0;
+
+    let result = "";
+    let lastIndex = 0;
+    let match;
+
+    while ((match = DEF_VAR_REF_REGEX.exec(matchedStr)) !== null) {
+        const relStart = match.index;
+        const innerRef = match[0];
+
+        if (relStart > lastIndex) {
+            result += renderSliceWithRange(
+                matchedStr.slice(lastIndex, relStart),
+                startIdx + lastIndex,
+                "gadget-hl-var",
+                bracketRange,
+            );
+        }
+
+        result += renderSliceWithRange(
+            innerRef,
+            startIdx + relStart,
+            "gadget-hl-def-var",
+            bracketRange,
+        );
+
+        lastIndex = relStart + innerRef.length;
+        if (innerRef.length === 0) {
+            DEF_VAR_REF_REGEX.lastIndex += 1;
+        }
+    }
+
+    if (lastIndex < matchedStr.length) {
+        result += renderSliceWithRange(
+            matchedStr.slice(lastIndex),
+            startIdx + lastIndex,
+            "gadget-hl-var",
+            bracketRange,
+        );
+    }
+
+    return result;
+}
+
+// タグ内テキストの描画（ベース色は gadget-hl-tag、中の ${...} や :変数名 は変数色を優先）
+function renderTagSegmentWithVars(segmentText, segmentStart, bracketRange) {
+    if (!segmentText) return "";
+
+    TAG_INNER_VAR_REGEX.lastIndex = 0;
+
+    let result = "";
+    let lastIndex = 0;
+    let match;
+
+    while ((match = TAG_INNER_VAR_REGEX.exec(segmentText)) !== null) {
+        const relStart = match.index;
+        const varToken = match[0];
+
+        if (relStart > lastIndex) {
+            result += renderSliceWithRange(
+                segmentText.slice(lastIndex, relStart),
+                segmentStart + lastIndex,
+                "gadget-hl-tag",
+                bracketRange,
+            );
+        }
+
+        if (varToken.startsWith("${")) {
+            result += renderDollarVarToken(varToken, segmentStart + relStart, bracketRange);
+        } else {
+            result += renderSliceWithRange(
+                varToken,
+                segmentStart + relStart,
+                "gadget-hl-def-var",
+                bracketRange,
+            );
+        }
+
+        lastIndex = relStart + varToken.length;
+        if (varToken.length === 0) {
+            TAG_INNER_VAR_REGEX.lastIndex += 1;
+        }
+    }
+
+    if (lastIndex < segmentText.length) {
+        result += renderSliceWithRange(
+            segmentText.slice(lastIndex),
+            segmentStart + lastIndex,
+            "gadget-hl-tag",
+            bracketRange,
+        );
+    }
+
+    return result;
+}
+
+function renderTagTokenWithRange(matchedStr, startIdx, bracketRange) {
+    // <def 変数名 ...> の場合は変数名部分に gadget-hl-def-var を適用し、残り属性内の変数も色分け
+    const defMatch = matchedStr.match(/^(<def\s+)([^\d\W]\w*)([\s\S]*>)$/iu);
+    if (!defMatch) {
+        return renderTagSegmentWithVars(matchedStr, startIdx, bracketRange);
+    }
+
+    const [, prefix, varName, suffix] = defMatch;
+    const varStart = startIdx + prefix.length;
+    const suffixStart = varStart + varName.length;
+
+    return (
+        renderSliceWithRange(prefix, startIdx, "gadget-hl-tag", bracketRange) +
+        renderSliceWithRange(varName, varStart, "gadget-hl-def-var", bracketRange) +
+        renderTagSegmentWithVars(suffix, suffixStart, bracketRange)
+    );
+}
+
 function buildHighlightedHtml(rawText, caretPos) {
     const text = rawText ?? "";
-    HIGHLIGHT_REGEX.lastIndex = 0;
+    TOP_LEVEL_REGEX.lastIndex = 0;
 
     const bracketRange = findMatchingBracketPair(text, caretPos);
 
@@ -267,7 +385,7 @@ function buildHighlightedHtml(rawText, caretPos) {
     let lastIndex = 0;
     let match;
 
-    while ((match = HIGHLIGHT_REGEX.exec(text)) !== null) {
+    while ((match = TOP_LEVEL_REGEX.exec(text)) !== null) {
         const start = match.index;
         const matchedStr = match[0];
 
@@ -280,13 +398,25 @@ function buildHighlightedHtml(rawText, caretPos) {
             );
         }
 
-        const cls = classifyMatch(matchedStr);
-        result += renderSliceWithRange(matchedStr, start, cls, bracketRange);
+        if (
+            matchedStr.startsWith("<!--") ||
+            matchedStr.startsWith("/*") ||
+            matchedStr.startsWith("#") ||
+            matchedStr.startsWith("//")
+        ) {
+            result += renderSliceWithRange(matchedStr, start, "gadget-hl-comment", bracketRange);
+        } else if (matchedStr.startsWith("${")) {
+            result += renderDollarVarToken(matchedStr, start, bracketRange);
+        } else if (matchedStr.startsWith(":")) {
+            result += renderSliceWithRange(matchedStr, start, "gadget-hl-def-var", bracketRange);
+        } else {
+            result += renderTagTokenWithRange(matchedStr, start, bracketRange);
+        }
 
         lastIndex = start + matchedStr.length;
 
         if (matchedStr.length === 0) {
-            HIGHLIGHT_REGEX.lastIndex += 1;
+            TOP_LEVEL_REGEX.lastIndex += 1;
         }
     }
 
@@ -447,14 +577,20 @@ function syncTypography(textarea, layer, wrapper) {
         } else {
             wrapper.style.removeProperty("background-color");
         }
-        const { comment, tag, variable, bracketRange } = resolveTokenColors(
-            originalColor,
-            originalBg,
-        );
+        const {
+            comment,
+            tag,
+            variable,
+            defVariable,
+            bracketRange,
+            bracketBorder,
+        } = resolveTokenColors(originalColor, originalBg);
         wrapper.style.setProperty("--gadget-hl-comment", comment);
         wrapper.style.setProperty("--gadget-hl-tag", tag);
         wrapper.style.setProperty("--gadget-hl-var", variable);
+        wrapper.style.setProperty("--gadget-hl-def-var", defVariable);
         wrapper.style.setProperty("--gadget-hl-bracket-range", bracketRange);
+        wrapper.style.setProperty("--gadget-hl-bracket-border", bracketBorder);
     }
 }
 

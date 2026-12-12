@@ -257,7 +257,7 @@ def has_all_words(prompt: str, words: tuple[str, ...], escape:bool=True) -> bool
 def defaultStr(value:str, defaultValue=""):
     return value.strip() if value else defaultValue
 
-KNOWN_TAG_PATTERN = r"<(?:if\b|[\w-]+:)[^>]+>"
+KNOWN_TAG_PATTERN = r"<(?:if\b|last\b|each\b|def\b|[\w-]+:)[^>]+>"
 def normalize_prompt(raw_prompt:str):
     raw_prompt = defaultStr(raw_prompt)
     if raw_prompt:

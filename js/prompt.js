@@ -307,7 +307,7 @@ app.registerExtension({
             const treeContainer = $el("div", {
                 style: {
                     backgroundColor: "#0a0a0a", border: "1px solid #333", flex: "1",
-                    overflowY: "auto", fontSize: "12px", padding: "5px", borderRadius: "3px"
+                    overflowY: "auto", padding: "5px", borderRadius: "3px"
                 }
             });
 
@@ -333,7 +333,7 @@ app.registerExtension({
                 placeholder: "Selected prompt text...",
                 style: {
                     backgroundColor: "#111", color: "#4f4", border: "1px solid #333",
-                    flex: "1", padding: "12px", resize: "none", fontFamily: "monospace", fontSize: "12px", lineHeight: "1.5", borderRadius: "3px"
+                    flex: "1", padding: "12px", resize: "none", fontFamily: "monospace", lineHeight: "1.5", borderRadius: "3px"
                 }
             });
 

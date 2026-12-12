@@ -169,11 +169,11 @@ yellow
 | **Translate Prompt** ⚠️ | 日本語などの入力を英語プロンプトに翻訳します。`「…」` で囲まれた部分のみ翻訳するモードにも対応。`Ctrl+Enter`（Mac は `Cmd+Enter`）で UI 上から即時翻訳できます。 |
 | **Analyze Prompt** | プロンプトを解析します。`☹` や `✌` が含まれると `facedetailer_enabled` や `handrefiner_enabled` を `True` にし、該当タグを除去します。特定の NSFW 関連語句がある場合、`explicit` / `uncensored` を自動付与します。 |
 | **Split Prompt** | ポジティブ/ネガティブを分離します。`, -(tag)` 形式をネガティブとして抽出し、残りをポジティブとして出力します。 |
-| **Eval Prompts** | ポジティブ/ネガティブを相互に参照し、条件分岐のロジックを適用します。 モデル名による条件分岐も可能です。|
+| **Eval Prompts** | ポジティブ/ネガティブを相互に参照し、変数定義・反復・単語抽出・条件分岐のロジックを適用します。モデル名による条件分岐も可能です。 |
 | **Expand Wildcards** | dynamicprompts 形式のワイルドカードを組み合わせ展開し、プロンプトのリストを生成します。`max_variations` で上限、`auto_refresh` でファイル変更の再読み込みを制御します。 |
 | **Prompt To FileName** | プロンプトから保存用ファイル名を生成します。`%time`（`time_format` で書式指定）と `%prompt` プレースホルダに対応。 |
 | **Prompt Palette** ⚠️ | `prompt/*.yaml` をツリー UI で閲覧・選択するパレット。設定ファイルは上記「`prompt/*.yaml`」を参照。 |
-| **Graphical Prompt** ⚠️ | プロンプト作成向けの、String (Multiline)の替わりに使えるコメント・タグの色分け表示付きテキスト入力部品。 |
+| **Graphical Prompt** ⚠️ | プロンプト作成向けの、String (Multiline)の替わりに使えるコメント・タグ・変数の色分け表示付きテキスト入力部品。 |
 
 #### Split Prompt の記法例
 
@@ -189,8 +189,10 @@ yellow
 記法例:
 ```text
 [positive]
+<def CUP>blue cup</def>
 <if model="Pony">score_9, score_8_up, score_7_up,</if>
-1girl, shool uniform,
+1girl, shool uniform, holding <last>:CUP</last>,
+<each value="red apple, green tea">holding :VALUE,</each>
 <if all="outdoors,rain" any="drenched,wet">wet clothes,</if>
 outdoors, rain, wet
 
@@ -202,8 +204,26 @@ worst quality,
 anima-aesthetic-v1.0.safetensors
 ```
 
-→ positive: `1girl, shool uniform, wet clothes, outdoors, rain, wet` / negative: `worst quality`
+→ positive: `1girl, shool uniform, holding cup, holding red apple, holding green tea, wet clothes, outdoors, rain, wet` / negative: `worst quality, bad hands, bad fingers`
 
+##### 変数定義（`<def>`）
+構文: `<def 変数名>値</def>`（例: `<def CUP>blue cup</def>`, `<def 上着>red jacket</def>`, `<def MALE_CLOTH>blue coat</def>`）
+* 宣言位置は任意で、有効範囲は全文です（定義した行より前でも後でも `:変数名` で参照可能）。
+* 定義タグとそこに囲まれた範囲（`<def ...>...</def>`）は出力には残らず除去されます。
+* 変数名は空白や区切り記号を含まない一単語です（数字始まりの変数名は重み付け記法との混同を避けるため対象外）。
+* 変数の値の中で他の `:変数名` を参照できます（ネスト対応）。循環参照を検出した場合はエラー（`CircularDefError`）となって停止します。
+
+##### 最終単語抽出（`<last>`）
+構文: `<last>範囲</last>`（例: `holding <last>:CUP</last>`）
+* 末尾のカンマや空白を削ったあと、最後のカンマ区切り要素から最後の単語を抽出します。
+* `def` の後に評価されるため、`<def CUP>blue cup</def>` と定義して `holding <last>:CUP</last>` と書くと、展開後に `holding cup` のように Booru タグ向けの単語を取り出せます。
+
+##### 繰り返し展開（`<each>`）
+構文: `<each value="要素1, 要素2, ...">テンプレート内の :VALUE</each>`
+* `value` 属性のカンマ区切り要素（空白要素は除外）を順番に走査し、テンプレート内の `:VALUE` を各要素に置換して展開します。
+  * 例: `<each value="arms,legs">, fewer :VALUE, extra :VALUE</each>` → `, fewer arms, extra arms, fewer legs, extra legs`
+
+##### 条件分岐（`<if>`）
 構文:
 `<if [|not] model="(Pony|XL)" [|pos|neg] all="outdoors,rain" any="drenched,wet" matches="(shirt|skirt)">wet clothes,</if>`
 * `[|not]`: `not`指定時は他の条件判定を全てANDした結果を反転します。
@@ -216,9 +236,10 @@ anima-aesthetic-v1.0.safetensors
 * `model`, `all`, `any`, `matches`は組み合わせ可能(AND)です。
 
 仕様と制約:
-* タグのネストはサポートしていません(動作保証外)。
+* 評価順は **`def` → `last` → `each` → `if`** です。
+* 同じタグ同士のネストは動作保証外です。
 * `all`, `any`の判定は完全一致ではなく、単語検索です。また大小文字は区別しません。
-  * 例: `any(arm)`
+  * 例: `any="arm"`
     |`arm`|`, arm,`|`arm up`|`(arm:1.2)`|`arms up`|`farmer`|
     |-|-|-|-|-|-|
     |True|True|True|True|False|False|
@@ -230,17 +251,28 @@ anima-aesthetic-v1.0.safetensors
 * negativeを評価する際は、評価後のpositive及び、negativeの`<if>～</if>`に囲まれていない部分が判定対象となります。
 
 #### Graphical Prompt の使用方法
-このノード自体は、テキスト中のコメントアウトやタグを色塗り表示し、見た目を整えるだけです。
+このノードは、テキスト中のコメントアウトやタグ、変数を色塗りし、見た目を整えます。
 出力結果への加工は行わないため、コメントアウトの除去やタグの解釈は、他の専用ノードで行って下さい。
-例: Normalize Promptや、Eval Prompts、または他の方が公開しているノードなど。
+例: Normalize Prompt や、Eval Prompts、または他の方が公開しているノードなど。
+
+色分けと優先度:
+* コメントアウト（`<!--...-->`、`/*...*/`、`#...`、`//...`）が最優先で適用されます。
+* 変数は用途別に2種類で色分けされます。
+  * `:変数名` / `:VALUE` および `<def 変数名>` の変数名
+  * `${...}`（`${変数A=:変数B}` のような記法にも対応し、内側の `:変数名` も色分け）
+  * `(word:1.2)` や `[word:0.8]` などのプロンプト重み付け記法には誤爆しないよう判別されます。
+* タグ（`<if>`、`<last>`、`<each>`、`<def>`、`<lora:...>` など）
+  * 内部の変数にも色分けが適用されます。
+* 対応する括弧（`<>`、`{}`、`()`、`[]`）にカーソルを置くと、対応範囲と括弧枠がハイライトされます。
 
 テキスト範囲選択中には、次のショートカットキーも利用可能です。
-* Ctrl+/ で行頭`#`コメントアウトのON/OFF
-* TABで行頭に半角空白を挿入、Shift+TABで行頭の半角空白を削除
+* `Ctrl+/` で行頭 `#` コメントアウトの ON/OFF
+* `TAB` で行頭に半角空白を1つ挿入、`Shift+TAB` で行頭の半角空白を1つ削除
 
-制約:
-* ワークフローを画像で保存した場合、その画像にGraphical Promptが正常に映り込みませんが、仕様です。
-色分け表示用のレイヤが画像内に出力されないだけで、実際の使用には支障ありません。
+仕様と制約:
+* このノードはテキストエリアを透明にし、裏にある ComfyUI 管理外の色分け表示用レイヤーを透過させています。そのため、次の制約があります。
+  * ワークフローを画像で保存した場合、その画像にテキストエリアが写りません。
+  * ブラウザの検索機能では、テキストエリアと色分け表示用のレイヤーで2倍の件数がヒットします。
 
 ### Gadget / core
 
