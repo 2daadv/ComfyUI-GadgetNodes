@@ -204,24 +204,24 @@ worst quality,
 anima-aesthetic-v1.0.safetensors
 ```
 
-→ positive: `1girl, shool uniform, holding cup, holding red apple, holding green tea, wet clothes, outdoors, rain, wet` / negative: `worst quality, bad hands, bad fingers`
+→ positive: `1girl, school uniform, holding cup, holding red apple, holding green tea, wet clothes, outdoors, rain, wet` / negative: `worst quality, bad hands, bad fingers`
 
 ##### 変数定義（`<def>`）
 構文: `<def 変数名>値</def>`（例: `<def CUP>blue cup</def>`, `<def 上着>red jacket</def>`, `<def MALE_CLOTH>blue coat</def>`）
 * 宣言位置は任意で、有効範囲は全文です（定義した行より前でも後でも `:変数名` で参照可能）。
 * 定義タグとそこに囲まれた範囲（`<def ...>...</def>`）は出力には残らず除去されます。
-* 変数名は空白や区切り記号を含まない一単語です（数字始まりの変数名は重み付け記法との混同を避けるため対象外）。
+* 変数名には空白や区切り記号を含めない一単語を指定します（重み付けの `:1.2` などはコロン始まりの数値指定のため変数参照とは区別されます）。
 * 変数の値の中で他の `:変数名` を参照できます（ネスト対応）。循環参照を検出した場合はエラー（`CircularDefError`）となって停止します。
-
-##### 最終単語抽出（`<last>`）
-構文: `<last>範囲</last>`（例: `holding <last>:CUP</last>`）
-* 末尾のカンマや空白を削ったあと、最後のカンマ区切り要素から最後の単語を抽出します。
-* `def` の後に評価されるため、`<def CUP>blue cup</def>` と定義して `holding <last>:CUP</last>` と書くと、展開後に `holding cup` のように Booru タグ向けの単語を取り出せます。
 
 ##### 繰り返し展開（`<each>`）
 構文: `<each value="要素1, 要素2, ...">テンプレート内の :VALUE</each>`
 * `value` 属性のカンマ区切り要素（空白要素は除外）を順番に走査し、テンプレート内の `:VALUE` を各要素に置換して展開します。
   * 例: `<each value="arms,legs">, fewer :VALUE, extra :VALUE</each>` → `, fewer arms, extra arms, fewer legs, extra legs`
+
+##### 最終単語抽出（`<last>`）
+構文: `<last>範囲</last>`（例: `holding <last>:CUP</last>`）
+* 末尾のカンマや空白を削ったあと、最後のカンマ区切り要素から最後の単語を抽出します。
+* `def` の後に評価されるため、`<def CUP>blue cup</def>` と定義して `holding <last>:CUP</last>` と書くと、展開後に `holding cup` のように Booru タグ向けの単語を取り出せます。
 
 ##### 条件分岐（`<if>`）
 構文:
@@ -236,7 +236,7 @@ anima-aesthetic-v1.0.safetensors
 * `model`, `all`, `any`, `matches`は組み合わせ可能(AND)です。
 
 仕様と制約:
-* 評価順は **`def` → `last` → `each` → `if`** です。
+* 評価順は **`def` → `each` → `last` → `if`** です。
 * 同じタグ同士のネストは動作保証外です。
 * `all`, `any`の判定は完全一致ではなく、単語検索です。また大小文字は区別しません。
   * 例: `any="arm"`
@@ -261,7 +261,7 @@ anima-aesthetic-v1.0.safetensors
   * `:変数名` / `:VALUE` および `<def 変数名>` の変数名
   * `${...}`（`${変数A=:変数B}` のような記法にも対応し、内側の `:変数名` も色分け）
   * `(word:1.2)` や `[word:0.8]` などのプロンプト重み付け記法には誤爆しないよう判別されます。
-* タグ（`<if>`、`<last>`、`<each>`、`<def>`、`<lora:...>` など）
+* タグ（`<if>`、`<each>`、`<last>`、`<def>`、`<lora:...>` など）
   * 内部の変数にも色分けが適用されます。
 * 対応する括弧（`<>`、`{}`、`()`、`[]`）にカーソルを置くと、対応範囲と括弧枠がハイライトされます。
 

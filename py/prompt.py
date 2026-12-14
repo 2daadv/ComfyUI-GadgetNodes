@@ -364,14 +364,14 @@ class EvalPromptsNode:
     def run(self, positive, negative, model_name=""):
         model_name = model_name.replace("\\", "/") if model_name else ""
 
-        # def -> last -> each -> if の順で評価してからスナップショットを作成
-        pos_prepared = PromptEvaluator.evaluate_each_tags(
-            PromptEvaluator.evaluate_last_tags(
+        # def -> each -> last -> if の順で評価してからスナップショットを作成
+        pos_prepared = PromptEvaluator.evaluate_last_tags(
+            PromptEvaluator.evaluate_each_tags(
                 PromptEvaluator.evaluate_def_tags(positive)
             )
         )
-        neg_prepared = PromptEvaluator.evaluate_each_tags(
-            PromptEvaluator.evaluate_last_tags(
+        neg_prepared = PromptEvaluator.evaluate_last_tags(
+            PromptEvaluator.evaluate_each_tags(
                 PromptEvaluator.evaluate_def_tags(negative)
             )
         )
@@ -566,10 +566,10 @@ class PromptEvaluator:
         return cls.EACH_PATTERN.sub(replace_each, text)
 
     def process_text(self, text):
-        # 評価順: def -> last -> each -> if
+        # 評価順: def -> each -> last -> if
         text_after_def = self.evaluate_def_tags(text)
-        text_after_last = self.evaluate_last_tags(text_after_def)
-        text_after_each = self.evaluate_each_tags(text_after_last)
+        text_after_each = self.evaluate_each_tags(text_after_def)
+        text_after_last = self.evaluate_last_tags(text_after_each)
 
         def replace_tag(match):
             attr_str = match.group(1)
@@ -584,7 +584,7 @@ class PromptEvaluator:
             else:
                 return ""
 
-        return self.if_pattern.sub(replace_tag, text_after_each)
+        return self.if_pattern.sub(replace_tag, text_after_last)
 
     def _parse_attributes(self, attr_str):
         attributes = {}
