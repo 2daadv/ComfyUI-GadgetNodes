@@ -191,7 +191,7 @@ yellow
 [positive]
 <def CUP>blue cup</def>
 <if model="Pony">score_9, score_8_up, score_7_up,</if>
-1girl, shool uniform, holding <last>:CUP</last>,
+1girl, school uniform, holding <last>:CUP</last>,
 <each value="red apple, green tea">holding :VALUE,</each>
 <if all="outdoors,rain" any="drenched,wet">wet clothes,</if>
 outdoors, rain, wet
@@ -221,34 +221,38 @@ anima-aesthetic-v1.0.safetensors
 ##### 最終単語抽出（`<last>`）
 構文: `<last>範囲</last>`（例: `holding <last>:CUP</last>`）
 * 末尾のカンマや空白を削ったあと、最後のカンマ区切り要素から最後の単語を抽出します。
-* `def` の後に評価されるため、`<def CUP>blue cup</def>` と定義して `holding <last>:CUP</last>` と書くと、展開後に `holding cup` のように Booru タグ向けの単語を取り出せます。
+* `def` および `each` の後に評価されるため、`<def CUP>blue cup</def>` と定義して `holding <last>:CUP</last>` と書いたり、`<each>` 内に `<last>` を含めたりして最終単語を取り出せます。
 
 ##### 条件分岐（`<if>`）
 構文:
-`<if [|not] model="(Pony|XL)" [|pos|neg] all="outdoors,rain" any="drenched,wet" matches="(shirt|skirt)">wet clothes,</if>`
-* `[|not]`: `not`指定時は他の条件判定を全てANDした結果を反転します。
-* `model`: model_nameに対し、正規表現でマッチしているか判定します。
-* `[|pos|neg]`: `pos`=positiveを判定対象にします, `neg`=negativeを判定対象にします。
-  * 未指定の場合、positive内は`pos`、negative内は`neg`を指定したときと同じ動作となります。
+`<if [|not] [|pos|neg] model="(Pony|XL)" notModel="flux" all="outdoors,rain" any="drenched,wet" notAll="night,dark" notAny="nsfw,explicit" matches="(shirt|skirt)" notMatches="bikini">wet clothes,</if>`
+* `[|not]`: `not` 指定時は他の条件判定を全て AND した結果を反転します。
+* `[|pos|neg]`: `pos` = positive を判定対象にします、`neg` = negative を判定対象にします。
+  * 未指定の場合、positive 内は `pos`、negative 内は `neg` を指定したときと同じ動作となります。
+* `model`: `model_name` に対し、正規表現でマッチしているか判定します。
+* `notModel`: `model_name` に対し、正規表現でマッチしていないか判定します。
 * `all`: 値をカンマ区切りで分解後、全ての項目が判定対象に含まれているか判定します。
 * `any`: 値をカンマ区切りで分解後、1つ以上の項目が判定対象に含まれているか判定します。
+* `notAll`: 値をカンマ区切りで分解後、全ての項目が揃っていない（1つ以上欠けている）か判定します。
+* `notAny`: 値をカンマ区切りで分解後、いずれの項目も判定対象に含まれていないか判定します。
 * `matches`: 判定対象に正規表現でマッチしているか判定します。
-* `model`, `all`, `any`, `matches`は組み合わせ可能(AND)です。
+* `notMatches`: 判定対象に正規表現でマッチしていないか判定します。
+* 各条件属性は組み合わせ可能（AND）です。
 
 仕様と制約:
 * 評価順は **`def` → `each` → `last` → `if`** です。
 * 同じタグ同士のネストは動作保証外です。
-* `all`, `any`の判定は完全一致ではなく、単語検索です。また大小文字は区別しません。
+* `all`, `any`, `notAll`, `notAny` の判定は完全一致ではなく、単語検索です。また大小文字は区別しません。
   * 例: `any="arm"`
     |`arm`|`, arm,`|`arm up`|`(arm:1.2)`|`arms up`|`farmer`|
     |-|-|-|-|-|-|
     |True|True|True|True|False|False|
-* 正規表現でのマッチングは大小文字を区別しません。また、エラー発生時はマッチしない扱いとなります。
-* `pos`と`neg`を同時に指定した場合は、`pos`として扱います。
-* 入力及び出力結果には自動的に`Normalize Prompt`同等の整形処理が行われます。
+* 正規表現でのマッチング（`model`, `notModel`, `matches`, `notMatches`）は大小文字を区別しません。また、エラー発生時はマッチしない（`False`）扱いとなります。
+* `pos` と `neg` を同時に指定した場合は、`pos` として扱います。
+* 入力及び出力結果には自動的に `Normalize Prompt` 同等の整形処理が行われます。
   * つまり、コメントアウトしている箇所は除去され、判定対象外となります。
-* positiveを評価する際は、`<if>～</if>`に囲まれていない部分が判定対象となります。
-* negativeを評価する際は、評価後のpositive及び、negativeの`<if>～</if>`に囲まれていない部分が判定対象となります。
+* positive を評価する際は、`<if>～</if>` に囲まれていない部分が判定対象となります。
+* negative を評価する際は、評価後の positive 及び、negative の `<if>～</if>` に囲まれていない部分が判定対象となります。
 
 #### Graphical Prompt の使用方法
 このノードは、テキスト中のコメントアウトやタグ、変数を色塗りし、見た目を整えます。

@@ -608,9 +608,13 @@ class PromptEvaluator:
 
         # 条件パラメータの取得
         model_param = attributes.get("model")
+        not_model_param = attributes.get("notmodel")
         all_param = attributes.get("all")
+        not_all_param = attributes.get("notall")
         any_param = attributes.get("any")
+        not_any_param = attributes.get("notany")
         matches_param = attributes.get("matches")
+        not_matches_param = attributes.get("notmatches")
         is_not = "not" in attributes
 
         conditions_met = [ True ]
@@ -622,17 +626,37 @@ class PromptEvaluator:
                 logger.warning(f"[GadgetNodes] if-model regex error at {model_param}: {e}")
                 conditions_met.append(False)
 
+        # notModel 判定 (正規表現)
+        if not_model_param:
+            try:
+                conditions_met.append(not bool(re.search(not_model_param, self.model_name, re.IGNORECASE)))
+            except re.error as e:
+                logger.warning(f"[GadgetNodes] if-notModel regex error at {not_model_param}: {e}")
+                conditions_met.append(False)
+
         # all 判定
         if all_param:
             items = tuple(all_param.split(','))
             all_result = has_all_words(target_text, items, True) if items else True
             conditions_met.append(all_result)
 
+        # notAll 判定
+        if not_all_param:
+            items = tuple(not_all_param.split(','))
+            not_all_result = (not has_all_words(target_text, items, True)) if items else True
+            conditions_met.append(not_all_result)
+
         # any 判定
         if any_param:
             items = tuple(any_param.split(','))
             any_result = has_any_words(target_text, items, True) if items else True
             conditions_met.append(any_result)
+
+        # notAny 判定
+        if not_any_param:
+            items = tuple(not_any_param.split(','))
+            not_any_result = (not has_any_words(target_text, items, True)) if items else True
+            conditions_met.append(not_any_result)
 
         # matches 判定 (正規表現)
         if matches_param:
@@ -643,6 +667,16 @@ class PromptEvaluator:
                 logger.warning(f"[GadgetNodes] if-matches regex error at {matches_param}: {e}")
                 match_result = False
             conditions_met.append(match_result)
+
+        # notMatches 判定 (正規表現)
+        if not_matches_param:
+            try:
+                not_match_result = not bool(re.search(not_matches_param, target_text, re.IGNORECASE))
+            except re.error as e:
+                # 正規表現エラー時は False 扱い
+                logger.warning(f"[GadgetNodes] if-notMatches regex error at {not_matches_param}: {e}")
+                not_match_result = False
+            conditions_met.append(not_match_result)
 
         # 全ての指定条件を AND 評価
         final_result = all(conditions_met)
