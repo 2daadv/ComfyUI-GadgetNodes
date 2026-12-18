@@ -169,7 +169,7 @@ yellow
 | **Translate Prompt** ⚠️ | 日本語などの入力を英語プロンプトに翻訳します。`「…」` で囲まれた部分のみ翻訳するモードにも対応。`Ctrl+Enter`（Mac は `Cmd+Enter`）で UI 上から即時翻訳できます。 |
 | **Analyze Prompt** | プロンプトを解析します。`☹` や `✌` が含まれると `facedetailer_enabled` や `handrefiner_enabled` を `True` にし、該当タグを除去します。特定の NSFW 関連語句がある場合、`explicit` / `uncensored` を自動付与します。 |
 | **Split Prompt** | ポジティブ/ネガティブを分離します。`, -(tag)` 形式をネガティブとして抽出し、残りをポジティブとして出力します。 |
-| **Eval Prompts** | ポジティブ/ネガティブを相互に参照し、変数定義・反復・単語抽出・条件分岐のロジックを適用します。モデル名による条件分岐も可能です。 |
+| **Eval Prompts** | ポジティブ/ネガティブを相互に参照し、変数定義・反復・単語抽出・条件分岐・メモ/ログ出力のロジックを適用します。モデル名による条件分岐も可能です。 |
 | **Expand Wildcards** | dynamicprompts 形式のワイルドカードを組み合わせ展開し、プロンプトのリストを生成します。`max_variations` で上限、`auto_refresh` でファイル変更の再読み込みを制御します。 |
 | **Prompt To FileName** | プロンプトから保存用ファイル名を生成します。`%time`（`time_format` で書式指定）と `%prompt` プレースホルダに対応。 |
 | **Prompt Palette** ⚠️ | `prompt/*.yaml` をツリー UI で閲覧・選択するパレット。設定ファイルは上記「`prompt/*.yaml`」を参照。 |
@@ -190,6 +190,8 @@ yellow
 ```text
 [positive]
 <def CUP>blue cup</def>
+<memo>indoor_flag</memo>
+<print>eval started</print>
 <if model="Pony">score_9, score_8_up, score_7_up,</if>
 1girl, school uniform, holding <last>:CUP</last>,
 <each value="red apple, green tea">holding :VALUE,</each>
@@ -205,6 +207,7 @@ anima-aesthetic-v1.0.safetensors
 ```
 
 → positive: `1girl, school uniform, holding cup, holding red apple, holding green tea, wet clothes, outdoors, rain, wet` / negative: `worst quality, bad hands, bad fingers`
+（コンソールに `[GadgetNodes] eval started` が出力されます）
 
 ##### 変数定義（`<def>`）
 構文: `<def 変数名>値</def>`（例: `<def CUP>blue cup</def>`, `<def 上着>red jacket</def>`, `<def MALE_CLOTH>blue coat</def>`）
@@ -239,8 +242,17 @@ anima-aesthetic-v1.0.safetensors
 * `notMatches`: 判定対象に正規表現でマッチしていないか判定します。
 * 各条件属性は組み合わせ可能（AND）です。
 
+##### メモ・ログ出力（`<memo>` / `<print>`）
+構文:
+* `<memo>任意の文字列</memo>`
+  * メモ用途のタグです。評価後はタグと中身ごと除去され、出力プロンプトには影響を与えません。
+  * `if` タグより後に評価されるため、`if` タグの判定条件に `<memo>` 内の文字列を利用できます。
+* `<print>任意の文字列</print>`
+  * `<memo>` と同様に評価後はタグと中身ごと除去され、`if` タグの判定条件に中の文字列を利用できます。
+  * 違いとして、タグの中の文字列（前後の空白を除去した値が空でない場合）をコンソールログに出力します。
+
 仕様と制約:
-* 評価順は **`def` → `each` → `last` → `if`** です。
+* 評価順は **`def` → `each` → `last` → `if` → `memo` / `print`** です。
 * 同じタグ同士のネストは動作保証外です。
 * `all`, `any`, `notAll`, `notAny` の判定は完全一致ではなく、単語検索です。また大小文字は区別しません。
   * 例: `any="arm"`
@@ -265,7 +277,7 @@ anima-aesthetic-v1.0.safetensors
   * `:変数名` / `:VALUE` および `<def 変数名>` の変数名
   * `${...}`（`${変数A=:変数B}` のような記法にも対応し、内側の `:変数名` も色分け）
   * `(word:1.2)` や `[word:0.8]` などのプロンプト重み付け記法には誤爆しないよう判別されます。
-* タグ（`<if>`、`<each>`、`<last>`、`<def>`、`<lora:...>` など）
+* タグ（`<if>`、`<each>`、`<last>`、`<def>`、`<memo>`、`<print>`、`<lora:...>` など）
   * 内部の変数にも色分けが適用されます。
 * 対応する括弧（`<>`、`{}`、`()`、`[]`）にカーソルを置くと、対応範囲と括弧枠がハイライトされます。
 

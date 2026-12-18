@@ -307,12 +307,12 @@ async def get_prompts(request):
     file_name = request.query.get("file_name")
     if not file_name:
         return web.json_response({"error": "No file specified"}, status=400)
-    
+
     file_path = os.path.join(PROMPT_PATH, file_name)
     if not os.path.exists(file_path):
         logger.warning(f"[GadgetNodes] '{file_path}' not found.")
         return web.json_response({"error": "File not found"}, status=404)
-    
+
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
             data = yaml.safe_load(f)
@@ -327,7 +327,7 @@ async def open_editor(request):
     data = await request.json()
     file_name = data.get("file")
     file_path = os.path.normpath(os.path.join(PROMPT_PATH, file_name))
-    
+
     if os.path.exists(file_path):
         if os.name == 'nt':  # Windows
             os.startfile(file_path)
@@ -364,7 +364,8 @@ class EvalPromptsNode:
     def run(self, positive, negative, model_name=""):
         model_name = model_name.replace("\\", "/") if model_name else ""
 
-        # def -> each -> last -> if の順で評価してからスナップショットを作成
+        # def -> each -> last -> if -> memo/print の順で評価するため、
+        # スナップショット作成前に def -> each -> last を評価する
         pos_prepared = PromptEvaluator.evaluate_last_tags(
             PromptEvaluator.evaluate_each_tags(
                 PromptEvaluator.evaluate_def_tags(positive)
@@ -407,6 +408,8 @@ class PromptEvaluator:
     LAST_PATTERN = re.compile(r'<last\b[^>]*>(.*?)(?:</last>|$)', re.DOTALL | re.IGNORECASE)
     DEF_PATTERN = re.compile(r'<def\s+(\w+)[^>]*>(.*?)(?:</def>|$)', re.DOTALL | re.IGNORECASE)
     EACH_PATTERN = re.compile(r'<each\b([^>]*)>(.*?)(?:</each>|$)', re.DOTALL | re.IGNORECASE)
+    MEMO_PATTERN = re.compile(r'<memo\b[^>]*>(.*?)(?:</memo>|$)', re.DOTALL | re.IGNORECASE)
+    PRINT_PATTERN = re.compile(r'<print\b[^>]*>(.*?)(?:</print>|$)', re.DOTALL | re.IGNORECASE)
     LAST_WORD_PATTERN = re.compile(r'[\w-]+', re.UNICODE)
 
     def __init__(self, default_target:str, pos_snapshot:str, neg_snapshot:str, model_name:str):
@@ -565,8 +568,27 @@ class PromptEvaluator:
 
         return cls.EACH_PATTERN.sub(replace_each, text)
 
+    @classmethod
+    def evaluate_memo_tags(cls, text: str) -> str:
+        if not text:
+            return ""
+        return cls.MEMO_PATTERN.sub("", text)
+
+    @classmethod
+    def evaluate_print_tags(cls, text: str) -> str:
+        if not text:
+            return ""
+
+        def replace_print(match):
+            value = (match.group(1) or "").strip()
+            if value:
+                logger.info(f"[GadgetNodes] {value}")
+            return ""
+
+        return cls.PRINT_PATTERN.sub(replace_print, text)
+
     def process_text(self, text):
-        # 評価順: def -> each -> last -> if
+        # 評価順: def -> each -> last -> if -> memo/print
         text_after_def = self.evaluate_def_tags(text)
         text_after_each = self.evaluate_each_tags(text_after_def)
         text_after_last = self.evaluate_last_tags(text_after_each)
@@ -584,7 +606,9 @@ class PromptEvaluator:
             else:
                 return ""
 
-        return self.if_pattern.sub(replace_tag, text_after_last)
+        text_after_if = self.if_pattern.sub(replace_tag, text_after_last)
+        text_after_memo = self.evaluate_memo_tags(text_after_if)
+        return self.evaluate_print_tags(text_after_memo)
 
     def _parse_attributes(self, attr_str):
         attributes = {}
