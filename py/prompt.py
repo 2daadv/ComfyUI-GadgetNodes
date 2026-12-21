@@ -702,6 +702,16 @@ class PromptEvaluator:
                 not_match_result = False
             conditions_met.append(not_match_result)
 
+        # empty 判定
+        if "empty" in attributes:
+            empty_param = attributes.get("empty", "")
+            conditions_met.append(not [x.strip() for x in empty_param.split(",") if x.strip()])
+
+        # notEmpty判定
+        if "notempty" in attributes:
+            not_empty_param = attributes.get("notempty", "")
+            conditions_met.append(bool([x.strip() for x in not_empty_param.split(",") if x.strip()]))
+
         # 全ての指定条件を AND 評価
         final_result = all(conditions_met)
 
