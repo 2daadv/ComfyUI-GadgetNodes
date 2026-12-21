@@ -190,10 +190,11 @@ yellow
 ```text
 [positive]
 <def CUP>blue cup</def>
+<def SHOES></def>
 <memo>indoor_flag</memo>
 <print>eval started</print>
 <if model="Pony">score_9, score_8_up, score_7_up,</if>
-1girl, school uniform, holding <last>:CUP</last>,
+1girl, school uniform, :SHOES<if empty=":SHOES">barefoot</if>, holding <last>:CUP</last>,
 <each value="red apple, green tea">holding :VALUE,</each>
 <if all="outdoors,rain" any="drenched,wet">wet clothes,</if>
 outdoors, rain, wet
@@ -206,7 +207,7 @@ worst quality,
 anima-aesthetic-v1.0.safetensors
 ```
 
-→ positive: `1girl, school uniform, holding cup, holding red apple, holding green tea, wet clothes, outdoors, rain, wet` / negative: `worst quality, bad hands, bad fingers`
+→ positive: `1girl, school uniform, barefoot, holding cup, holding red apple, holding green tea, wet clothes, outdoors, rain, wet` / negative: `worst quality, bad hands, bad fingers`
 （コンソールに `[GadgetNodes] eval started` が出力されます）
 
 ##### 変数定義（`<def>`）
@@ -228,7 +229,7 @@ anima-aesthetic-v1.0.safetensors
 
 ##### 条件分岐（`<if>`）
 構文:
-`<if [|not] [|pos|neg] model="(Pony|XL)" notModel="flux" all="outdoors,rain" any="drenched,wet" notAll="night,dark" notAny="nsfw,explicit" matches="(shirt|skirt)" notMatches="bikini">wet clothes,</if>`
+`<if [|not] [|pos|neg] model="(Pony|XL)" notModel="flux" all="outdoors,rain" any="drenched,wet" notAll="night,dark" notAny="nsfw,explicit" matches="(shirt|skirt)" notMatches="bikini" empty=":HOGE" notEmpty=":FUGA">wet clothes,</if>`
 * `[|not]`: `not` 指定時は他の条件判定を全て AND した結果を反転します。
 * `[|pos|neg]`: `pos` = positive を判定対象にします、`neg` = negative を判定対象にします。
   * 未指定の場合、positive 内は `pos`、negative 内は `neg` を指定したときと同じ動作となります。
@@ -240,6 +241,8 @@ anima-aesthetic-v1.0.safetensors
 * `notAny`: 値をカンマ区切りで分解後、いずれの項目も判定対象に含まれていないか判定します。
 * `matches`: 判定対象に正規表現でマッチしているか判定します。
 * `notMatches`: 判定対象に正規表現でマッチしていないか判定します。
+* `empty`: 値が空であるか判定します。値がカンマや空白文字のみの場合、または値自体を省略した場合も空であると判定します。
+* `notEmpty`: 値が空でないか判定します（「空」の判定条件は `empty` と同じです）。
 * 各条件属性は組み合わせ可能（AND）です。
 
 ##### メモ・ログ出力（`<memo>` / `<print>`）
