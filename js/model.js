@@ -1,4 +1,5 @@
 import { app } from "/scripts/app.js";
+import { api } from "/scripts/api.js";
 
 app.registerExtension({
     name: "GadgetNodes.CheckpointPresetLoader",
@@ -40,7 +41,7 @@ app.registerExtension({
                     modelWidget.callback = async (value) => {
                         const res = oldCallback ? oldCallback.apply(this, arguments) : undefined;
                         try {
-                            const response = await fetch(`/gadget_nodes/model/get_model_preset?model_name=${encodeURIComponent(value)}`);
+                            const response = await api.fetchApi(`/gadget_nodes/model/get_model_preset?model_name=${encodeURIComponent(value)}`);
                             if (response.ok) {
                                 const preset = await response.json();
                                 // プリセットの全項目を一括で反映
@@ -101,7 +102,7 @@ app.registerExtension({
                     return;
                 }
                 try {
-                    const response = await fetch(`/gadget_nodes/model/get_lora_info?lora_name=${encodeURIComponent(loraName)}`);
+                    const response = await api.fetchApi(`/gadget_nodes/model/get_lora_info?lora_name=${encodeURIComponent(loraName)}`);
                     // 200以外（404など）の場合はフィールドをクリア
                     if (!response.ok) {
                         clearFields();
@@ -191,7 +192,7 @@ app.registerExtension({
                     };
 
                     try {
-                        const response = await fetch("/gadget_nodes/model/save_lora_info", {
+                        const response = await api.fetchApi("/gadget_nodes/model/save_lora_info", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify(payload)
@@ -318,7 +319,7 @@ app.registerExtension({
                     return;
                 }
                 try {
-                    const response = await fetch(`/gadget_nodes/model/get_model_info?model_name=${encodeURIComponent(modelName)}`);
+                    const response = await api.fetchApi(`/gadget_nodes/model/get_model_info?model_name=${encodeURIComponent(modelName)}`);
                     // 200以外（404など）の場合はフィールドをクリア
                     if (!response.ok) {
                         clearFields();
@@ -400,7 +401,7 @@ app.registerExtension({
                     };
 
                     try {
-                        const response = await fetch("/gadget_nodes/model/save_model_info", {
+                        const response = await api.fetchApi("/gadget_nodes/model/save_model_info", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify(payload)

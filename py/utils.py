@@ -227,31 +227,42 @@ def translate_to_english_by_google(text:str) -> str:
 def translate_bracketed_text(translation_engine:str, prompt:str, system_message:str, temperature:float, top_p:float) -> str:
     return re.sub(r"「\s*([^」]*)\s*」", lambda m: translate_to_english(translation_engine, m.group(1), system_message, temperature, top_p), prompt)
 
-def has_word(prompt:str, word:str, escape:bool=True) -> bool:
-    if not word:
-        return False
+def _build_word_pattern(word: str, escape: bool = True) -> str:
     stripped = word.strip()
     if not stripped:
+        return ""
+    if not escape:
+        return rf"\b{stripped}\b"
+    escaped = re.escape(stripped)
+    return rf"(?<!\w){escaped}(?!\w)"
+
+def has_word(prompt: str, word: str, escape: bool = True) -> bool:
+    if not prompt or not word:
         return False
-    pattern = rf"\b{re.escape(stripped) if escape else stripped}\b"
+    pattern = _build_word_pattern(word, escape=escape)
+    if not pattern:
+        return False
     return bool(re.search(pattern, prompt, re.IGNORECASE))
 
-def has_any_words(prompt:str, words:tuple[str, ...], escape:bool=True) -> bool:
-    if not words:
+def has_any_words(prompt: str, words: tuple[str, ...], escape: bool = True) -> bool:
+    if not prompt or not words:
         return False
-    words = [re.escape(w.strip()) if escape else w.strip() for w in words if w and w.strip()]
-    return bool(re.search(rf"\b(?:{'|'.join(words)})\b", prompt, re.IGNORECASE))
+    patterns = [_build_word_pattern(w, escape=escape) for w in words]
+    patterns = [p for p in patterns if p]
+    if not patterns:
+        return False
+    return bool(re.search(rf"(?:{'|'.join(patterns)})", prompt, re.IGNORECASE))
 
-def has_all_words(prompt: str, words: tuple[str, ...], escape:bool=True) -> bool:
+
+def has_all_words(prompt: str, words: tuple[str, ...], escape: bool = True) -> bool:
     if not words:
         return True
+    if not prompt:
+        return False
     for w in words:
-        stripped = w.strip()
-        if stripped:
-            word = re.escape(stripped) if escape else stripped
-            if word:
-                if not re.search(rf"\b{word}\b", prompt, re.IGNORECASE):
-                    return False
+        pattern = _build_word_pattern(w, escape=escape)
+        if pattern and not re.search(pattern, prompt, re.IGNORECASE):
+            return False
     return True
 
 def defaultStr(value:str, defaultValue=""):

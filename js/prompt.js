@@ -316,7 +316,7 @@ app.registerExtension({
                 style: { cursor: "pointer", padding: "6px", backgroundColor: "#333", color: "#ddd", border: "1px solid #444", borderRadius: "3px" },
                 onclick: () => {
                     const wFile = node.widgets.find(w => w.name === "file_name");
-                    fetch("/gadget_nodes/prompt/open_editor", {
+                    api.fetchApi("/gadget_nodes/prompt/open_editor", {
                         method: "POST", body: JSON.stringify({ file: wFile.value })
                     });
                 }
@@ -413,7 +413,7 @@ app.registerExtension({
             const loadData = async (isInitial = false) => {
                 if (!wFileName.value) return;
                 if (!isInitial) { searchInput.value = ""; promptArea.value = ""; }
-                const resp = await fetch(`/gadget_nodes/prompt/get_prompts?file_name=${encodeURIComponent(wFileName.value)}`);
+                const resp = await api.fetchApi(`/gadget_nodes/prompt/get_prompts?file_name=${encodeURIComponent(wFileName.value)}`);
                 rawData = await resp.json();
                 renderTree(rawData, searchInput.value);
             };
