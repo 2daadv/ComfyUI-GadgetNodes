@@ -268,6 +268,14 @@ def has_all_words(prompt: str, words: tuple[str, ...], escape: bool = True) -> b
 def defaultStr(value:str, defaultValue=""):
     return value.strip() if value else defaultValue
 
+def to_bool(text:str, defaultValue:bool) -> bool:
+    if not text:
+        return defaultValue
+    text = text.strip().lower()
+    if not text:
+        return defaultValue
+    return text in ('true', 'yes', 'on', '1',)
+
 KNOWN_TAG_PATTERN = r"<(?:if\b|last\b|each\b|def\b|memo|print|[\w-]+:)[^>]*>"
 def normalize_prompt(raw_prompt:str):
     raw_prompt = defaultStr(raw_prompt)

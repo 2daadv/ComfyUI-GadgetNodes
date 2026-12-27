@@ -556,6 +556,7 @@ class PromptEvaluator:
             if not raw_value:
                 return ""
 
+            unique = "unique" in attributes and to_bool(attributes.get("unique", "True"), True)
             items = [
                 item.strip()
                 for item in raw_value.split(",")
@@ -563,6 +564,7 @@ class PromptEvaluator:
             ]
             if not items:
                 return ""
+            items = list(dict.fromkeys(items)) if unique else items
 
             return "".join(template.replace(":VALUE", item) for item in items)
 

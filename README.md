@@ -218,9 +218,12 @@ anima-aesthetic-v1.0.safetensors
 * 変数の値の中で他の `:変数名` を参照できます（ネスト対応）。循環参照を検出した場合はエラー（`CircularDefError`）となって停止します。
 
 ##### 繰り返し展開（`<each>`）
-構文: `<each value="要素1, 要素2, ...">テンプレート内の :VALUE</each>`
+構文: `<each value="要素1, 要素2, ..." [|unique[|="[true|false]"]]>テンプレート :VALUE</each>`
 * `value` 属性のカンマ区切り要素（空白要素は除外）を順番に走査し、テンプレート内の `:VALUE` を各要素に置換して展開します。
   * 例: `<each value="arms,legs">, fewer :VALUE, extra :VALUE</each>` → `, fewer arms, extra arms, fewer legs, extra legs`
+* `unique` 属性の値で `true` を指定すると、`value` 属性内のカンマ区切り要素（空白要素は除外）から重複を除去してから繰り返し処理を行います。
+  * 例: `<each value="cat,dog,cat" unique="true">There is a :VALUE. </each>` → `There is a cat. There is a dog. `
+  * 値を省略し、`unique` とだけ指定した場合は `unique="true"` として扱います。
 
 ##### 最終単語抽出（`<last>`）
 構文: `<last>範囲</last>`（例: `holding <last>:CUP</last>`）
