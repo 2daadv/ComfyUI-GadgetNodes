@@ -229,9 +229,9 @@ anima-aesthetic-v1.0.safetensors
 
 ##### 条件分岐（`<if>`）
 構文:
-`<if [|not] [|pos|neg] model="(Pony|XL)" notModel="flux" all="outdoors,rain" any="drenched,wet" notAll="night,dark" notAny="nsfw,explicit" matches="(shirt|skirt)" notMatches="bikini" empty=":HOGE" notEmpty=":FUGA">wet clothes,</if>`
+`<if [|not] [|pos|neg|val=":HUGA"] model="(Pony|XL)" notModel="flux" all="outdoors,rain" any="drenched,wet" notAll="night,dark" notAny="nsfw,explicit" matches="(shirt|skirt)" notMatches="bikini" empty=":HOGE" notEmpty=":FUGA">wet clothes,</if>`
 * `[|not]`: `not` 指定時は他の条件判定を全て AND した結果を反転します。
-* `[|pos|neg]`: `pos` = positive を判定対象にします、`neg` = negative を判定対象にします。
+* `[|pos|neg|val="huga"]`: `pos` = positive を判定対象にします、`neg` = negative を判定対象にします、`val=":HUGA"` = val に指定した値を判定対象にします。
   * 未指定の場合、positive 内は `pos`、negative 内は `neg` を指定したときと同じ動作となります。
 * `model`: `model_name` に対し、正規表現でマッチしているか判定します。
 * `notModel`: `model_name` に対し、正規表現でマッチしていないか判定します。

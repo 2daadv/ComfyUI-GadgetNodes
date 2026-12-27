@@ -271,36 +271,43 @@ def defaultStr(value:str, defaultValue=""):
 KNOWN_TAG_PATTERN = r"<(?:if\b|last\b|each\b|def\b|memo|print|[\w-]+:)[^>]*>"
 def normalize_prompt(raw_prompt:str):
     raw_prompt = defaultStr(raw_prompt)
-    if raw_prompt:
-        # コメントアウトを除去
-        prompt = re.sub(r"/\*.*?\*/", "", raw_prompt, flags=re.DOTALL)
-        prompt = re.sub(r"<!--.*?-->", "", prompt, flags=re.DOTALL)
-        prompt = re.sub(r"(?:#|//).*$", "", prompt, flags=re.MULTILINE)
+    if not raw_prompt:
+        return raw_prompt
 
-        # KNOWN_TAG_PATTERNで囲まれた部分をプレースホルダーに退避
-        placeholders = []
-        def _protect_known_tag(match):
-            token = f"__KNOWN_TAG_{len(placeholders)}__"
-            placeholders.append(match.group(0))
-            return token
-        prompt = re.sub(KNOWN_TAG_PATTERN, _protect_known_tag, prompt)
+    # コメントアウトを除去
+    prompt = re.sub(r"/\*.*?\*/", "", raw_prompt, flags=re.DOTALL)
+    prompt = re.sub(r"<!--.*?-->", "", prompt, flags=re.DOTALL)
+    prompt = re.sub(r"(?:#|//).*$", "", prompt, flags=re.MULTILINE)
 
-        #各行の先頭・末尾の空白除去
-        prompt = re.sub(r"(?:^[ \t]+|[ \t]+$)", "", prompt, flags=re.MULTILINE)
-        #改行を消して1行に連結
-        prompt = re.sub(r"(?:\r?\n)+", " ", prompt)
-        #連続する空白を1つに
-        prompt = re.sub(r" +", " ", prompt)
-        #連続するカンマや、前後に空白のあるカンマをカンマ+空白にする
-        prompt = re.sub(r"(?:\s*,+\s*)+", ", ", prompt)
-        #ピリオドの直前が数字ではない場合のみ、ピリオドの直後に空白がない場合にスペースを挿入
-        prompt = re.sub(r"(?<!\d)\.(?=\S)", ". ", prompt)
-        #先頭・末尾の余分なカンマを除去
-        prompt = re.sub(r"^(?:,\s*)+|(?:\s*,)+$", "", prompt)
+    # KNOWN_TAG_PATTERNで囲まれた部分をプレースホルダーに退避
+    placeholders = []
+    def _protect_known_tag(match):
+        token = f"__KNOWN_TAG_{len(placeholders)}__"
+        placeholders.append(match.group(0))
+        return token
+    prompt = re.sub(KNOWN_TAG_PATTERN, _protect_known_tag, prompt)
 
-        #プレースホルダーを元に戻す
-        for idx, original in enumerate(placeholders):
-            prompt = prompt.replace(f"__KNOWN_TAG_{idx}__", original)
+    #各行の先頭・末尾の空白除去
+    prompt = re.sub(r"(?:^[ \t]+|[ \t]+$)", "", prompt, flags=re.MULTILINE)
+    #改行を消して1行に連結
+    prompt = re.sub(r"(?:\r?\n)+", " ", prompt)
+    # 連続カンマ整形
+    prompt = re.sub(r"(?:\s*,+\s*)+", ", ", prompt)
+    # 孤立ピリオド ", ., " を "., " に寄せる（連続ドットは除外）
+    prompt = re.sub(r",\s*(?<!\.)\.(?!\.)\s*,", "., ", prompt)
+    # 連続カンマを再整形（直前が "., " の場合は維持）
+    prompt = re.sub(r"(?<!\.)(?:\s*,+\s*)+", ", ", prompt)
+    # 単独ピリオドの直後に空白を挿入（数字・連続ドット・カンマ・パス区切りは除外）
+    prompt = re.sub(r"(?<![\d.])\.(?![.,/\\])(?=\S)", ". ", prompt)
+    # 先頭・末尾の余分なカンマを除去
+    prompt = re.sub(r"^(?:,\s*)+|(?:\s*,)+$", "", prompt)
+    # 文末の "., " や ".," はドットを残してカンマだけ除去（連続ドットは除外）
+    prompt = re.sub(r"(?<!\.)\.,+\s*$", ".", prompt)
+    # 最後に連続空白を1つへ揃える（冪等性維持）
+    prompt = re.sub(r" +", " ", prompt)
 
-        return prompt.strip()
-    return raw_prompt
+    #プレースホルダーを元に戻す
+    for idx, original in enumerate(placeholders):
+        prompt = prompt.replace(f"__KNOWN_TAG_{idx}__", original)
+
+    return prompt.strip()

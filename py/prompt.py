@@ -623,7 +623,9 @@ class PromptEvaluator:
 
     def _evaluate_condition(self, attributes):
         # 判定対象のターゲット決定
-        if "pos" in attributes:
+        if "val" in attributes:
+            target_text = attributes.get("val", "")
+        elif "pos" in attributes:
             target_text = self.pos_snapshot
         elif "neg" in attributes:
             target_text = self.neg_snapshot
