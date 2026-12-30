@@ -601,6 +601,7 @@ class PromptEvaluator:
 
             # 属性のパース
             attributes = self._parse_attributes(attr_str)
+            logger.debug(f"[GedgetNode] {attributes}")
 
             # 条件評価
             if self._evaluate_condition(attributes):
@@ -615,18 +616,27 @@ class PromptEvaluator:
     def _parse_attributes(self, attr_str):
         attributes = {}
 
-        matches = self.attr_pattern.findall(attr_str)
-        for key, val1, val2, val3 in matches:
-            key_lower = key.lower()
-            val = val1 or val2 or val3
-            attributes[key_lower] = val.strip() if val else ""
+        for match in self.attr_pattern.finditer(attr_str):
+            key = match.group(1).lower()
+            val1, val2, val3 = match.group(2), match.group(3), match.group(4)
+
+            if val1 is not None:
+                val = val1.strip()
+            elif val2 is not None:
+                val = val2.strip()
+            elif val3 is not None:
+                val = val3.strip()
+            else:
+                val = None  # キーのみ指定（例: notEmpty）
+
+            attributes[key] = val
 
         return attributes
 
     def _evaluate_condition(self, attributes):
         # 判定対象のターゲット決定
         if "val" in attributes:
-            target_text = attributes.get("val", "")
+            target_text = attributes["val"] or ""
         elif "pos" in attributes:
             target_text = self.pos_snapshot
         elif "neg" in attributes:
@@ -708,13 +718,15 @@ class PromptEvaluator:
 
         # empty 判定
         if "empty" in attributes:
-            empty_param = attributes.get("empty", "")
-            conditions_met.append(not [x.strip() for x in empty_param.split(",") if x.strip()])
+            empty_param = attributes["empty"]
+            target = target_text if empty_param is None else empty_param
+            conditions_met.append(not [x.strip() for x in target.split(",") if x.strip()])
 
         # notEmpty判定
         if "notempty" in attributes:
-            not_empty_param = attributes.get("notempty", "")
-            conditions_met.append(bool([x.strip() for x in not_empty_param.split(",") if x.strip()]))
+            not_empty_param = attributes["notempty"]
+            target = target_text if not_empty_param is None else not_empty_param
+            conditions_met.append(bool([x.strip() for x in target.split(",") if x.strip()]))
 
         # 全ての指定条件を AND 評価
         final_result = all(conditions_met)

@@ -194,7 +194,7 @@ yellow
 <memo>indoor_flag</memo>
 <print>eval started</print>
 <if model="Pony">score_9, score_8_up, score_7_up,</if>
-1girl, school uniform, :SHOES<if empty=":SHOES">barefoot</if>, holding <last>:CUP</last>,
+1girl, school uniform, :SHOES<if val=":SHOES" empty>barefoot</if>, holding <last>:CUP</last>,
 <each value="red apple, green tea">holding :VALUE,</each>
 <if all="outdoors,rain" any="drenched,wet">wet clothes,</if>
 outdoors, rain, wet
@@ -218,7 +218,7 @@ anima-aesthetic-v1.0.safetensors
 * 変数の値の中で他の `:変数名` を参照できます（ネスト対応）。循環参照を検出した場合はエラー（`CircularDefError`）となって停止します。
 
 ##### 繰り返し展開（`<each>`）
-構文: `<each value="要素1, 要素2, ..." [|unique[|="[true|false]"]]>テンプレート :VALUE</each>`
+構文: `<each value="要素1, 要素2, ..." [unique|unique="true"|unique="false"]>テンプレート :VALUE</each>`
 * `value` 属性のカンマ区切り要素（空白要素は除外）を順番に走査し、テンプレート内の `:VALUE` を各要素に置換して展開します。
   * 例: `<each value="arms,legs">, fewer :VALUE, extra :VALUE</each>` → `, fewer arms, extra arms, fewer legs, extra legs`
 * `unique` 属性の値で `true` を指定すると、`value` 属性内のカンマ区切り要素（空白要素は除外）から重複を除去してから繰り返し処理を行います。
@@ -244,8 +244,9 @@ anima-aesthetic-v1.0.safetensors
 * `notAny`: 値をカンマ区切りで分解後、いずれの項目も判定対象に含まれていないか判定します。
 * `matches`: 判定対象に正規表現でマッチしているか判定します。
 * `notMatches`: 判定対象に正規表現でマッチしていないか判定します。
-* `empty`: 値が空であるか判定します。値がカンマや空白文字のみの場合、または値自体を省略した場合も空であると判定します。
-* `notEmpty`: 値が空でないか判定します（「空」の判定条件は `empty` と同じです）。
+* `empty`: 判定対象が空であるか判定します。判定対象がカンマや空白文字のみの場合も空であると判定します。
+  * `empty="hoge"` と値を指定した場合は、判定対象の替わりに指定した値に対して空かどうかを判定します。
+* `notEmpty`: 判定対象が空でないか判定します（「空」の判定条件は `empty` と同じです）。
 * 各条件属性は組み合わせ可能（AND）です。
 
 ##### メモ・ログ出力（`<memo>` / `<print>`）
