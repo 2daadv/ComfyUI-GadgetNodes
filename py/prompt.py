@@ -364,16 +364,20 @@ class EvalPromptsNode:
     def run(self, positive, negative, model_name=""):
         model_name = model_name.replace("\\", "/") if model_name else ""
 
-        # def -> each -> last -> if -> memo/print の順で評価するため、
-        # スナップショット作成前に def -> each -> last を評価する
+        # def -> each -> first -> last -> if -> memo/print の順で評価するため、
+        # スナップショット作成前に def -> each -> first -> last を評価する
         pos_prepared = PromptEvaluator.evaluate_last_tags(
-            PromptEvaluator.evaluate_each_tags(
-                PromptEvaluator.evaluate_def_tags(positive)
+            PromptEvaluator.evaluate_first_tags(
+                PromptEvaluator.evaluate_each_tags(
+                    PromptEvaluator.evaluate_def_tags(positive)
+                )
             )
         )
         neg_prepared = PromptEvaluator.evaluate_last_tags(
-            PromptEvaluator.evaluate_each_tags(
-                PromptEvaluator.evaluate_def_tags(negative)
+            PromptEvaluator.evaluate_first_tags(
+                PromptEvaluator.evaluate_each_tags(
+                    PromptEvaluator.evaluate_def_tags(negative)
+                )
             )
         )
 
@@ -405,6 +409,7 @@ class EvalPromptsNode:
 
 
 class PromptEvaluator:
+    FIRST_PATTERN = re.compile(r'<first\b[^>]*>(.*?)(?:</first>|$)', re.DOTALL | re.IGNORECASE)
     LAST_PATTERN = re.compile(r'<last\b[^>]*>(.*?)(?:</last>|$)', re.DOTALL | re.IGNORECASE)
     DEF_PATTERN = re.compile(r'<def\s+(\w+)[^>]*>(.*?)(?:</def>|$)', re.DOTALL | re.IGNORECASE)
     EACH_PATTERN = re.compile(r'<each\b([^>]*)>(.*?)(?:</each>|$)', re.DOTALL | re.IGNORECASE)
@@ -422,6 +427,30 @@ class PromptEvaluator:
         self.if_pattern = re.compile(r'<if\b([^>]*)>(.*?)(?:</if>|$)', re.DOTALL | re.IGNORECASE)
         # 属性抽出用 (例: all="..." または not model pos neg)
         self.attr_pattern = re.compile(r'(\b\w+\b)(?:=(?:"([^"]*)"|\'([^\']*)\'|(\S+)))?')
+
+    @classmethod
+    def _extract_first_word(cls, content: str) -> str:
+        if not content:
+            return ""
+
+        segments = [seg.strip() for seg in content.split(",") if seg.strip()]
+        if not segments:
+            return ""
+
+        first_segment = segments[0]
+        words = cls.LAST_WORD_PATTERN.findall(first_segment)
+        if words:
+            return words[-1]
+
+        tokens = first_segment.split()
+        return tokens[-1] if tokens else ""
+
+    @classmethod
+    def evaluate_first_tags(cls, text: str) -> str:
+        if not text:
+            return ""
+
+        return cls.FIRST_PATTERN.sub(lambda m: cls._extract_first_word(m.group(1)), text)
 
     @classmethod
     def _extract_last_word(cls, content: str) -> str:
@@ -449,11 +478,7 @@ class PromptEvaluator:
         if not text:
             return ""
 
-        def replace_last(match):
-            content = match.group(1)
-            return cls._extract_last_word(content)
-
-        return cls.LAST_PATTERN.sub(replace_last, text)
+        return cls.LAST_PATTERN.sub(lambda m: cls._extract_last_word(m.group(1)), text)
 
     @classmethod
     def _resolve_def_values(cls, definitions: dict[str, str]) -> dict[str, str]:
@@ -590,10 +615,11 @@ class PromptEvaluator:
         return cls.PRINT_PATTERN.sub(replace_print, text)
 
     def process_text(self, text):
-        # 評価順: def -> each -> last -> if -> memo/print
+        # 評価順: def -> each -> first -> last -> if -> memo/print
         text_after_def = self.evaluate_def_tags(text)
         text_after_each = self.evaluate_each_tags(text_after_def)
-        text_after_last = self.evaluate_last_tags(text_after_each)
+        text_after_first = self.evaluate_first_tags(text_after_each)
+        text_after_last = self.evaluate_last_tags(text_after_first)
 
         def replace_tag(match):
             attr_str = match.group(1)
@@ -601,7 +627,7 @@ class PromptEvaluator:
 
             # 属性のパース
             attributes = self._parse_attributes(attr_str)
-            logger.debug(f"[GedgetNode] {attributes}")
+            logger.debug(f"[GadgetNodes] {attributes}")
 
             # 条件評価
             if self._evaluate_condition(attributes):

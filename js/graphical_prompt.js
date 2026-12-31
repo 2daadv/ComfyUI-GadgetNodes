@@ -11,7 +11,7 @@ const WIDGET_NAME = "prompt";
 // 5. <(?:if\b|last\b|each\b|def\b|[\w-]+:)[^>]*> / </(?:if|last|each|def|[\w-]+(?::[\w-]+)?)> (内部の変数を優先強調)
 // ※ TOP_LEVEL_REGEX 自体のマッチ順はタグ境界や変数の入れ子描画を正しく扱うため維持する
 const TOP_LEVEL_REGEX =
-    /<!--[\s\S]*?(?:-->|$)|\/\*[\s\S]*?(?:\*\/|$)|#[^\r\n]*|\/\/[^\r\n]*|<(?:if\b|last\b|each\b|def\b|memo|print|[\w-]+:)[^>]*>|<\/(?:if|last|each|def|memo|print|[\w-]+(?::[\w-]+)?)>|\$\{[\s\S]*?\}|(?<!\w):[^\d\W]\w*/gu;
+    /<!--[\s\S]*?(?:-->|$)|\/\*[\s\S]*?(?:\*\/|$)|#[^\r\n]*|\/\/[^\r\n]*|<(?:if\b|first\b|last\b|each\b|def\b|memo|print|[\w-]+:)[^>]*>|<\/(?:if|first|last|each|def|memo|print|[\w-]+(?::[\w-]+)?)>|\$\{[\s\S]*?\}|(?<!\w):[^\d\W]\w*/gu;
 
 // タグ属性値内の変数スキャン (${...} および :変数名)
 const TAG_INNER_VAR_REGEX = /\$\{[\s\S]*?\}|(?<!\w):[^\d\W]\w*/gu;

@@ -225,10 +225,15 @@ anima-aesthetic-v1.0.safetensors
   * 例: `<each value="cat,dog,cat" unique="true">There is a :VALUE. </each>` → `There is a cat. There is a dog. `
   * 値を省略し、`unique` とだけ指定した場合は `unique="true"` として扱います。
 
-##### 最終単語抽出（`<last>`）
+##### 先頭キーワード抽出（`<first>`）
+構文: `<first>範囲</first>`（例: `holding <first>:CUP</first>`）
+* 末尾のカンマや空白を削ったあと、先頭のカンマ区切り要素から最後のキーワードを抽出します。
+* `def` および `each` の後に評価されるため、`<def CUP>blue cup</def>` と定義して `holding <first>:CUP</first>` と書いたり、`<each>` 内に `<first>` を含めたりして先頭キーワードを取り出せます。
+
+##### 末尾キーワード抽出（`<last>`）
 構文: `<last>範囲</last>`（例: `holding <last>:CUP</last>`）
-* 末尾のカンマや空白を削ったあと、最後のカンマ区切り要素から最後の単語を抽出します。
-* `def` および `each` の後に評価されるため、`<def CUP>blue cup</def>` と定義して `holding <last>:CUP</last>` と書いたり、`<each>` 内に `<last>` を含めたりして最終単語を取り出せます。
+* 末尾のカンマや空白を削ったあと、最後のカンマ区切り要素から最後のキーワードを抽出します。
+* `def` および `each` の後に評価されるため、`<def CUP>blue cup</def>` と定義して `holding <last>:CUP</last>` と書いたり、`<each>` 内に `<last>` を含めたりして末尾キーワードを取り出せます。
 
 ##### 条件分岐（`<if>`）
 構文:
@@ -259,7 +264,7 @@ anima-aesthetic-v1.0.safetensors
   * 違いとして、タグの中の文字列（前後の空白を除去した値が空でない場合）をコンソールログに出力します。
 
 仕様と制約:
-* 評価順は **`def` → `each` → `last` → `if` → `memo` / `print`** です。
+* 評価順は **`def` → `each` → `first` → `last` → `if` → `memo` / `print`** です。
 * 同じタグ同士のネストは動作保証外です。
 * `all`, `any`, `notAll`, `notAny` の判定は完全一致ではなく、単語検索です。また大小文字は区別しません。
   * 例: `any="arm"`

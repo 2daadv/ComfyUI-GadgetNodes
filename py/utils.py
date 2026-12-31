@@ -276,7 +276,7 @@ def to_bool(text:str, defaultValue:bool) -> bool:
         return defaultValue
     return text in ('true', 'yes', 'on', '1',)
 
-KNOWN_TAG_PATTERN = r"<(?:if\b|last\b|each\b|def\b|memo|print|[\w-]+:)[^>]*>"
+KNOWN_TAG_PATTERN = r"<(?:if\b|first\b|last\b|each\b|def\b|memo|print|[\w-]+:)[^>]*>"
 def normalize_prompt(raw_prompt:str):
     raw_prompt = defaultStr(raw_prompt)
     if not raw_prompt:
